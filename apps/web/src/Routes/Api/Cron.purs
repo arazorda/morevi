@@ -12,9 +12,12 @@ import Data.String (Pattern(..), split, trim)
 import Effect.Aff (Milliseconds(..), delay, try)
 import Effect.Aff.Class (liftAff)
 import Generated.Routes as Routes
+import Morevi.Shop (CronSummary)
 import Server.Cache (InvalidationResult, invalidateCacheTags)
 import Server.Crypto (verifyBearerSecret)
 import Server.Database (getDatabase, listRecentCronRuns, recordCronRun)
+import Server.ShopApi (handleShopCronTick)
+import Server.ShopRuntime (resolveOptionalShopApiEnv)
 import Server.Vercel (getBackgroundRunCount, recordBackgroundRun, scheduleWaitUntil)
 import TanStack.Start
   ( ApiContext
@@ -88,6 +91,16 @@ handleCron { request } = do
           if tagsToInvalidate == [] then pure Nothing
           else Just <$> invalidateCacheTags tagsToInvalidate
 
+        -- When the shop database backend is configured, run the periodic shop maintenance
+        -- tick inline so Vercel waits for completion and the response includes `CronSummary`.
+        shopCron :: Maybe CronSummary <-
+          if shouldInspect then
+            pure Nothing
+          else
+            resolveOptionalShopApiEnv request >>= case _ of
+              Nothing -> pure Nothing
+              Just shopEnv -> Just <$> liftAff (handleShopCronTick shopEnv)
+
         bgCount <- getBackgroundRunCount
         recentRuns <- case shouldInspect, mDb of
           true, Just db -> do
@@ -105,6 +118,7 @@ handleCron { request } = do
               , backgroundRunCount: bgCount
               , invalidation
               , recentRuns
+              , shopCron
               }
 
 apiRoute :: CompiledApiRouteSpec

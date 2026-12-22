@@ -5,6 +5,7 @@ module Server.Cache
   , setPublicCacheHeaders
   , setNotFoundCacheHeaders
   , invalidateCacheTags
+  , invalidateCacheTagsAff
   ) where
 
 import Prelude
@@ -15,9 +16,11 @@ import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
 import Effect.Aff (Aff, message, try)
 import Effect.Aff.Class (liftAff)
+import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
 import JSURI (encodeURIComponent)
-import TanStack.Start (ServerM, getServerEnv, setResponseHeader)
+import Node.Process as Process
+import TanStack.Start (ServerM, setResponseHeader)
 import Yoga.JSON as JSON
 
 -- | Vercel's `/v1/edge-cache/invalidate-by-tags` accepts at most 16 tags per request.
@@ -70,7 +73,11 @@ setNotFoundCacheHeaders = setPublicCacheHeaders
 -- | optional `VERCEL_CACHE_TARGET` (defaults to `"production"`), and optional
 -- | `VERCEL_API_BASE_URL` (defaults to `"https://api.vercel.com"` for testing).
 invalidateCacheTags :: Array String -> ServerM InvalidationResult
-invalidateCacheTags tags
+invalidateCacheTags = liftAff <<< invalidateCacheTagsAff
+
+-- | `Aff` version of `invalidateCacheTags` for `Morevi.Shop.Types.CacheService`.
+invalidateCacheTagsAff :: Array String -> Aff InvalidationResult
+invalidateCacheTagsAff tags
   | null tags = pure
       { ok: true
       , status: 0
@@ -79,13 +86,13 @@ invalidateCacheTags tags
       , detail: "No cache tags provided."
       }
   | otherwise = do
-      mToken <- getServerEnv "VERCEL_API_TOKEN"
-      mProject <- getServerEnv "VERCEL_PROJECT_ID"
+      mToken <- liftEffect (Process.lookupEnv "VERCEL_API_TOKEN")
+      mProject <- liftEffect (Process.lookupEnv "VERCEL_PROJECT_ID")
       case mToken, mProject of
         Just token, Just projectId | token /= "" && projectId /= "" -> do
-          mTeam <- getServerEnv "VERCEL_TEAM_ID"
-          baseUrl <- fromMaybe "https://api.vercel.com" <$> getServerEnv "VERCEL_API_BASE_URL"
-          target <- fromMaybe "production" <$> getServerEnv "VERCEL_CACHE_TARGET"
+          mTeam <- liftEffect (Process.lookupEnv "VERCEL_TEAM_ID")
+          baseUrl <- fromMaybe "https://api.vercel.com" <$> liftEffect (Process.lookupEnv "VERCEL_API_BASE_URL")
+          target <- fromMaybe "production" <$> liftEffect (Process.lookupEnv "VERCEL_CACHE_TARGET")
           let
             enc = fromMaybe "" <<< encodeURIComponent
             teamQuery = case mTeam of
@@ -94,7 +101,7 @@ invalidateCacheTags tags
             url = baseUrl <> "/v1/edge-cache/invalidate-by-tags?projectIdOrName="
               <> enc projectId
               <> teamQuery
-          liftAff (sendBatches url token target tags (chunkTags tags))
+          sendBatches url token target tags (chunkTags tags)
         _, _ -> pure
           { ok: false
           , status: 0
