@@ -42,6 +42,9 @@ class IsValue a where
 instance IsValue Int where
   toValue = Value <<< unsafeToForeign
 
+instance IsValue Number where
+  toValue = Value <<< unsafeToForeign
+
 instance IsValue String where
   toValue = Value <<< unsafeToForeign
 

@@ -12,21 +12,33 @@ checkout() { # folder, repository, commit
 # Whether a tool was made from this version already.
 is_at() { [ "$(cat ".tools/$1.version" 2>/dev/null)" = "$2" ]; }
 
+# Reuse the main checkout's .tools in linked git worktrees so we don't rebuild purs per worktree.
+if [ ! -e .tools ] && common_dir="$(git rev-parse --git-common-dir 2>/dev/null)"; then
+  main_root="$(cd "$common_dir/.." && pwd)"
+  if [ "$main_root" != "$PWD" ] && [ -d "$main_root/.tools" ]; then
+    ln -s "$main_root/.tools" .tools
+  fi
+fi
+
 mkdir -p .tools/bin
 
-checkout .tools/purescript https://github.com/arazorda/purescript "$PURS_COMMIT"
+if ! is_at purs "$PURS_COMMIT" || [ ! -d .tools/purescript/npm-interop ]; then
+  checkout .tools/purescript https://github.com/arazorda/purescript "$PURS_COMMIT"
+fi
 if ! is_at purs "$PURS_COMMIT"; then
   command -v stack >/dev/null || { echo "Install Stack to build the compiler: https://docs.haskellstack.org" >&2; exit 1; }
   (cd .tools/purescript && stack build purescript:exe:purs --copy-bins --local-bin-path ../bin)
   echo "$PURS_COMMIT" > .tools/purs.version
 fi
 # What checks npm imports against their types.
-npm ci --prefix .tools/purescript/npm-interop --omit=dev --ignore-scripts --no-audit --no-fund
+if [ ! -d .tools/purescript/npm-interop/node_modules ]; then
+  npm ci --prefix .tools/purescript/npm-interop --omit=dev --ignore-scripts --no-audit --no-fund
+fi
 
 pnpm install --frozen-lockfile
 
-checkout .tools/purescript-prove https://github.com/arazorda/purescript-prove "$PROVE_COMMIT"
 if ! is_at prove "$PROVE_COMMIT"; then
+  checkout .tools/purescript-prove https://github.com/arazorda/purescript-prove "$PROVE_COMMIT"
   npm ci --prefix .tools/purescript-prove --ignore-scripts --no-audit --no-fund
   npm run build --prefix .tools/purescript-prove
   echo "$PROVE_COMMIT" > .tools/prove.version

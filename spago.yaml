@@ -5,3 +5,11 @@ workspace:
   extraPackages:
     prove:
       path: .tools/purescript-prove/packages/prove
+    prove-aff:
+      path: .tools/purescript-prove/packages/prove-aff
+    prove-machine:
+      path: .tools/purescript-prove/packages/prove-machine
+    prove-network:
+      path: .tools/purescript-prove/packages/prove-network
+    prove-turso:
+      path: .tools/purescript-prove/packages/prove-turso

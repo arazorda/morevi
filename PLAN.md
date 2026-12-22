@@ -47,7 +47,8 @@ that Turso Cloud uses by default.
   default is Washington, so it has to be set.
 - **Database engine:** Turso Cloud's default, libSQL. The new engine is an opt-in beta there. The
   driver talked to `sqld` without trouble, so changing later should stay within one package.
-- **Vercel's free plan until we sell, Pro ($20 a month) from then on.** Their
+- **Vercel's free plan at first, Pro ($20 a month) before phase 5 (if using Vercel Blob for the
+  WordPress photo import) and certainly before selling.** Their
   [terms](https://vercel.com/legal/terms) allow the free one only for "personal or non-commercial use".
   It also runs jobs once a day, and we need one every minute. Until Pro, our tests call the job's address
   themselves.
@@ -77,7 +78,8 @@ A batch can't look at a result and decide, so the rules are in the SQL:
 
 Each request to the database is a trip over the network, so a page gets all it needs in one.
 
-Time is in milliseconds and has its own type, as it doesn't fit in an `Int`.
+Time is in milliseconds and has its own type, as it doesn't fit in an `Int`. We test that values
+above 2³¹ bind and come back as SQLite `INTEGER` in `STRICT` tables, not `REAL`.
 
 ## Server functions, and server rendering
 
@@ -88,12 +90,17 @@ During server rendering that is a call in the same process, and when navigating 
   there, so the backend knows nothing of TanStack and can be built and proved first.
 - **Catalogue and product pages** are the same for everyone, so Vercel's CDN keeps them, and also the
   answers of their server functions, which have to be `GET` for that. Otherwise only the first page of
-  a visit would come from the CDN.
+  a visit would come from the CDN. We set `Vercel-CDN-Cache-Control` for the edge and
+  `Cache-Control: public, max-age=0, must-revalidate` for browsers, so tag invalidation takes effect
+  at once.
 - **Tags:** a product page has its product's tag, and lists have `catalogue`. A list can't be tagged by
   its products, as a new one isn't in it yet, and 128 tags is the limit. We invalidate both when a product
   changes or sells. Pages also expire by themselves, in case a function dies before it does that.
-- **Their loaders never read the session.** A page shares its response with the functions called
-  for it, so one customer's data could be kept for all. The browser fills in the cart count.
+  `404` responses use a short TTL (or the `catalogue` tag) so newly published records and redirects
+  aren't hidden behind a cached 404.
+- **Their loaders never read the session or set cookies** (including the browser id used at checkout).
+  A page shares its response with the functions called for it, so one customer's data could be kept
+  for all. The browser fills in the cart count.
 - Cache headers are set last, once the data is there, so that errors aren't kept.
 - **Cart, checkout and profile** are rendered per request and never cached.
 - **Bank callbacks** are API routes, because we need the raw body to verify the signature.
@@ -132,13 +139,16 @@ has to try every order, which can be a thousand times as many.
 arrive for a record that was sold to somebody else. The bank's order expires after 15 minutes
 unless we say otherwise, and is then rejected.
 
-**If we stop between 1 and 2,** the order has no bank id. The job repeats step 2 with the same key until
-the bank answers. The customer never got a payment link, so nobody can have paid, and the
-order expires like any other. If the bank refuses to create it, we give the stock back at once.
+**If we stop between 1 and 2,** the order has no bank id. Once an order has waited without one for a
+minute (so the job never races with a live checkout using the same key), the job repeats step 2 with
+the same key until the bank answers. The customer never got a payment link, so nobody can have paid,
+and the order expires like any other. We give the stock back at once only on a definitive refusal to
+create the order, never on `401`, `403`, `408`, `409`, `429` or `5xx`.
 
 **Coming back to pay.** The customer's own unpaid order holds the record, so their next try would
-find it gone. We show "continue paying" with the saved link instead. The bank documents no way to cancel an
-unpaid order, so changing it means waiting until it expires.
+find it gone. We show "continue paying" with the saved link instead—or run step 2 on demand if the
+link wasn't saved yet. The bank documents no way to cancel an unpaid order, so changing it means
+waiting until it expires.
 
 **Refunds** are for a payment that arrives after a rejection when the record is gone, and for an admin
 who cancels a paid order. The bank only confirms that it got the request, and gives the result later.
@@ -149,8 +159,10 @@ record goes back on sale.
 **Outbox.** A sender claims emails for a few minutes, so that two don't often send the same one. After
 several failures it stops trying.
 
-**The shop gets an email** when a refund is refused, an email can't be sent, an amount doesn't match,
-or an order waits for the bank for an hour.
+**The shop is alerted** when a refund is refused, an email can't be sent, an amount doesn't match,
+or an order waits for the bank for an hour. Each alert is recorded so the 1-minute job sends it
+once, and stuck orders and failed emails also show on the admin page (plus an optional non-email
+webhook) in case the email provider itself is down.
 
 The bank doesn't document whether it repeats callbacks, or which statuses are final. Vercel says that
 jobs can be missed or run twice. So nothing depends on any of these running exactly once.
@@ -174,8 +186,9 @@ the bank's page, which has both.
 
 - **Login codes** are sent directly and not through the outbox. We store them hashed, and they work
   once, for 10 minutes and 5 tries.
-- **Limits:** Vercel's firewall limits login codes and checkouts by IP address, and the database limits codes
-  by email.
+- **Limits:** Login-code requests and checkouts are fixed-path API routes so Vercel's firewall can
+  limit them by IP address once on Pro (TanStack Start server functions use hashed `/_serverFn/`
+  paths, and Hobby allows only one rate-limit rule). The database limits codes by email.
 - **An order's page** opens with a random token from its link, or for its customer when logged in. The order
   number is short and readable. The bank shows its first 25 characters, and it opens nothing.
 - **The cart** is in the browser. The server checks prices and stock when buying.
@@ -228,7 +241,8 @@ What follows from it:
 
 ## purescript-prove
 
-Morevi uses commit `e49e448`, which has the two things we needed:
+Morevi uses commit `64ecb61`, which has the two things we needed plus subsequent Lean, concurrent,
+Turso-model and state-machine fixes:
 
 1. **A model of Turso**, `prove-turso`: batches that happen completely or not at all, compared with
    `sqld` in its tests.
@@ -242,7 +256,9 @@ What our SQL has to keep to, so that the model stays true:
   everything that depends on the old one. Otherwise a rejected order never gives its stock back.
 - The first statement that fails names the error. A purchase inserts its order first, so a retry
   after a lost answer fails there. SQLite then names the rule about one unpaid order per browser and
-  not `orders.id`, so we read that order: if its id is ours, the first try went through.
+  not `orders.id`, so we read that order: if its id is ours, the first try went through. If the order
+  already left the unpaid state before the retry arrived, SQLite names `orders.id` instead, so the
+  retry handles both.
 - Columns are `NOT NULL` where a `CHECK` uses them, as `NULL` passes a `CHECK`.
 - A subquery in `SET` doesn't read the table that is being updated. The model wouldn't show what goes
   wrong there.
@@ -254,13 +270,12 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 
 | Where | What | Until then | Needed by |
 |---|---|---|---|
-| `purescript-react-tanstack-start` | Routes with an optional part or a rewrite, so that `/` and `/en` share their files. TanStack Router has both, the package offers neither | Every route file twice | 6 |
-| | Its Vite plugin runs only `spago build`. A setting for our own command, so that development uses `purs-backend-es` output too | `autoBuild: false` and a second terminal | 6 |
+| `purescript-react-tanstack-start` | Done on `main` (`80ba936`): `TanStack.Router.Locale` shares route files for `/` and `/en`, and `buildCommand` runs `purs-backend-es` in `vite build` | — | Done |
 | | A `GET` server function for public data: it can't read cookies, and sets cache headers only once it has succeeded. That makes two rules above into types | We keep to the rules by hand | 6, optional |
 | | A test of a build for Vercel | Our skeleton shows it | Optional |
 | Compiler fork | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
 | | `purs graph` accepts `--npm-worker` | `scripts/bin/purs` leaves it out | Optional |
-| `purescript-prove` | Nothing. `uniqueMaybe` can express one unpaid order per browser | | |
+| `purescript-prove` | Updated to `64ecb61`. `uniqueMaybe` can express one unpaid order per browser | | |
 | `react-basic-dom` fork | Nothing found, but so far we only built with it | | |
 | `purs-backend-es`, not ours | Copy the JavaScript that the fork generates | `scripts/build` copies it | Optional |
 | `purs-tidy`, not ours | Read npm imports | Those files aren't formatted | Optional |
@@ -270,7 +285,7 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 | | | Done when |
 |---|---|---|
 | 0 | Workspace, Linux build of the compiler fork, CI, Turso binding | CI builds with the fork and `purs-backend-es`, proves, and tests the binding against `sqld` |
-| 0b | A skeleton on Vercel and Turso Cloud, next to phases 1 and 2: a page, a `GET` server function, a webhook, a job | It shows that CDN tags, `waitUntil`, jobs, foreign keys and FTS5 work there, what an open tab does after a deploy, and how far Dublin is from Georgia |
+| 0b | A skeleton on Vercel and Turso Cloud, next to phases 1 and 2: a page, a `GET` server function, a webhook, a job | It shows that CDN tags, `waitUntil`, jobs, foreign keys, FTS5 and image resizing (if run on Vercel) work there, what an open tab does after a deploy, and how far Dublin is from Georgia |
 | 1 | `core`, with theorems | The theorems above are proved |
 | 2 | `shop`, with checks | The checks and the state machine above pass |
 | 3 | SQL, bank and email, on Vercel with only API routes | A sandbox purchase works, also when the function is stopped in the middle |
@@ -286,7 +301,8 @@ Old orders go into a table of their own that only the profile and admin pages re
 products that we don't, and must not reach the bank's job or the stock.
 
 Photos need a place, as WordPress holds them now. I'd take Vercel Blob in Dublin, with sizes made
-once when a photo comes in.
+once when a photo comes in. Hobby caps Blob at 1 GB and 2,000 uploads a month (with a 30-day
+lockout if exceeded), so phase 5's import needs Pro first—or Cloudflare R2 instead.
 
 Phase 4 waits for your rules on notes and prices.
 
@@ -296,7 +312,7 @@ For 0b:
 
 - A Vercel project, where the free plan is enough, and a Turso database for testing in Ireland.
 
-Before phase 7: Vercel Pro.
+Before phase 5 (if using Vercel Blob for the WordPress photo import) and before phase 7: Vercel Pro.
 
 For phase 3:
 

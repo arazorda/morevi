@@ -59,6 +59,14 @@ spec db = do
         [ toValue 3, toValue "ფირფიტა '; --", toValue (Nothing :: Maybe Int), toValue (Just 1) ]
       found `shouldEqual` [ { kind: "integer", half: 1, text: "ფირფიტა '; --", missing: Nothing :: Maybe String, something: Just 1 } ]
 
+    it "keep millisecond timestamps as integers in STRICT tables" do
+      let ms = 1766427220000.0
+      written <- write db ado
+        _ <- execute "INSERT INTO test_time VALUES (?)" [ toValue ms ]
+        rows <- query "SELECT typeof(at) AS kind, at FROM test_time" []
+        in rows
+      written `shouldEqual` Right [ { kind: "integer", at: ms } ]
+
     it "fail for rows that aren't as expected" do
       wrong <- try (read db (query "SELECT 'one' AS n" [])) :: Aff (Either _ (Array { n :: Int }))
       void wrong `shouldSatisfy` isLeft
@@ -89,7 +97,9 @@ reset db = write db setup >>= case _ of
   setup = sequence $ map (flip execute [])
     [ "DROP TABLE IF EXISTS test_line"
     , "DROP TABLE IF EXISTS test_item"
+    , "DROP TABLE IF EXISTS test_time"
     , "CREATE TABLE test_item (id INTEGER PRIMARY KEY, stock INTEGER NOT NULL CONSTRAINT test_in_stock CHECK (stock >= 0)) STRICT"
     , "CREATE TABLE test_line (id TEXT PRIMARY KEY, item INTEGER NOT NULL REFERENCES test_item (id)) STRICT"
+    , "CREATE TABLE test_time (at INTEGER NOT NULL) STRICT"
     , "INSERT INTO test_item VALUES (1, 1), (2, 5)"
     ]
