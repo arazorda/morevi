@@ -1,0 +1,34 @@
+package:
+  name: mail
+  description: Bilingual email templates and Resend-compatible HTTP client for Morevi
+  dependencies:
+    - aff
+    - arrays
+    - bifunctors
+    - datetime
+    - either
+    - fetch
+    - foreign
+    - http-methods
+    - integers
+    - maybe
+    - morevi-core
+    - parallel
+    - prelude
+    - strings
+    - yoga-json
+  test:
+    main: Test.Mail.Main
+    dependencies:
+      - effect
+      - exceptions
+      - foldable-traversable
+      - foreign-object
+      - node-buffer
+      - node-event-emitter
+      - node-http
+      - node-net
+      - node-streams
+      - refs
+      - spec
+      - spec-node
