@@ -1,0 +1,8 @@
+.env
+.purs-prove/
+.spago/
+.spec-results
+.tools/
+node_modules/
+output-es/
+output/

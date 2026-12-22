@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: grep '^[A-Z]' versions.env >> "$GITHUB_ENV"
+
+      - name: Restore the compiler
+        id: purs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/bin/purs
+            .tools/purs.version
+          key: purs-ubuntu-24.04-${{ env.PURS_COMMIT }}
+
+      - name: Get Stack, to build the compiler
+        if: steps.purs.outputs.cache-hit != 'true'
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: 9.8.4
+          enable-stack: true
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: scripts/setup
+
+      # Before anything else can fail, as it took long to make.
+      - name: Keep the compiler
+        if: steps.purs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/bin/purs
+            .tools/purs.version
+          key: purs-ubuntu-24.04-${{ env.PURS_COMMIT }}
+
+      - name: Get elan, for Lean
+        run: |
+          curl --fail --silent --show-error --location https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - run: scripts/format check
+      - run: scripts/build
+      - run: scripts/prove
+      - run: scripts/test

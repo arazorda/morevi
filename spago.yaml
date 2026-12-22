@@ -1,0 +1,7 @@
+workspace:
+  packageSet:
+    registry: 87.6.0
+  # From the clone that scripts/setup makes, so that its commit is only in versions.env.
+  extraPackages:
+    prove:
+      path: .tools/purescript-prove/packages/prove

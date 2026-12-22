@@ -1,0 +1,26 @@
+{
+  "name": "morevi",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.7.1",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "setup": "scripts/setup",
+    "build": "scripts/build",
+    "prove": "scripts/prove",
+    "test": "scripts/test",
+    "format": "scripts/format format-in-place",
+    "format:check": "scripts/format check"
+  },
+  "dependencies": {
+    "@tursodatabase/serverless": "1.4.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "purs-backend-es": "1.4.3",
+    "purs-tidy": "0.11.1",
+    "spago": "1.0.6"
+  }
+}

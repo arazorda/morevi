@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Builds everything, also what we ship from output-es.
+set -euo pipefail
+source "$(dirname "$0")/env"
+
+spago build --strict --pedantic-packages
+purs-backend-es build
+# It doesn't know the JavaScript that our compiler generates for npm imports.
+rsync -a --include='*/' --include='foreign*.js' --exclude='*' output/ output-es/

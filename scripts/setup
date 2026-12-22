@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Gets the compiler, the proof checker and Turso's server, in the versions of versions.env.
+set -euo pipefail
+source "$(dirname "$0")/env"
+
+checkout() { # folder, repository, commit
+  [ -d "$1" ] || git clone --quiet --no-checkout --filter=blob:none "$2" "$1"
+  git -C "$1" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$1" fetch --quiet origin "$3"
+  git -C "$1" checkout --quiet "$3"
+}
+
+# Whether a tool was made from this version already.
+is_at() { [ "$(cat ".tools/$1.version" 2>/dev/null)" = "$2" ]; }
+
+mkdir -p .tools/bin
+
+checkout .tools/purescript https://github.com/arazorda/purescript "$PURS_COMMIT"
+if ! is_at purs "$PURS_COMMIT"; then
+  command -v stack >/dev/null || { echo "Install Stack to build the compiler: https://docs.haskellstack.org" >&2; exit 1; }
+  (cd .tools/purescript && stack build purescript:exe:purs --copy-bins --local-bin-path ../bin)
+  echo "$PURS_COMMIT" > .tools/purs.version
+fi
+# What checks npm imports against their types.
+npm ci --prefix .tools/purescript/npm-interop --omit=dev --ignore-scripts --no-audit --no-fund
+
+pnpm install --frozen-lockfile
+
+checkout .tools/purescript-prove https://github.com/arazorda/purescript-prove "$PROVE_COMMIT"
+if ! is_at prove "$PROVE_COMMIT"; then
+  npm ci --prefix .tools/purescript-prove --ignore-scripts --no-audit --no-fund
+  npm run build --prefix .tools/purescript-prove
+  echo "$PROVE_COMMIT" > .tools/prove.version
+fi
+
+if ! is_at sqld "$SQLD_VERSION"; then
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) target=aarch64-apple-darwin ;;
+    Darwin-x86_64) target=x86_64-apple-darwin ;;
+    Linux-aarch64) target=aarch64-unknown-linux-gnu ;;
+    Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+    *) echo "There is no sqld for this system" >&2; exit 1 ;;
+  esac
+  file="libsql-server-$target.tar.xz"
+  folder=$(mktemp -d)
+  trap 'rm -rf "$folder"' EXIT
+  for name in "$file" "$file.sha256"; do
+    curl --fail --silent --show-error --location --output "$folder/$name" \
+      "https://github.com/tursodatabase/libsql/releases/download/libsql-server-v$SQLD_VERSION/$name"
+  done
+  (cd "$folder" && shasum --algorithm 256 --check "$file.sha256")
+  tar -xf "$folder/$file" -C "$folder"
+  mv "$folder/libsql-server-$target/sqld" .tools/bin/sqld
+  echo "$SQLD_VERSION" > .tools/sqld.version
+fi

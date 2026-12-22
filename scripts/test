@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs the tests of the last build in a database of their own, or in the one of TURSO_DATABASE_URL. In
+# that one they only touch tables called test_*.
+set -euo pipefail
+source "$(dirname "$0")/env"
+
+if [ -z "${TURSO_DATABASE_URL:-}" ]; then
+  folder=$(mktemp -d)
+  port=$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')
+  sqld --db-path "$folder" --http-listen-addr "127.0.0.1:$port" >"$folder.log" 2>&1 &
+  server=$!
+  trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; rm -rf "$folder" "$folder.log"' EXIT
+  export TURSO_DATABASE_URL="http://127.0.0.1:$port"
+  curl --silent --output /dev/null --retry 50 --retry-delay 0 --retry-all-errors "$TURSO_DATABASE_URL/health"
+fi
+
+node --input-type=module --eval 'import { main } from "./output-es/Test.Turso.Main/index.js"; main();'

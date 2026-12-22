@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Our compiler, with what it needs to check npm imports. Put this folder on the PATH and everything
+# that runs `purs` can compile them: Spago, the Vite plugin and editors.
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+worker="--npm-worker=$root/.tools/purescript/npm-interop/worker.ts"
+case "${1:-}-${2:-}" in
+  compile-*) exec "$root/.tools/bin/purs" compile "$worker" "${@:2}" ;;
+  ide-server) exec "$root/.tools/bin/purs" ide server "$worker" "${@:3}" ;;
+  *) exec "$root/.tools/bin/purs" "$@" ;;
+esac

@@ -1,0 +1,7 @@
+package:
+  name: morevi-proofs
+  description: Theorems about the shop, and checks. Nothing imports this
+  dependencies:
+    - morevi-core
+    - prelude
+    - prove

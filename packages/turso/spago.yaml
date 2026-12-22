@@ -1,0 +1,26 @@
+package:
+  name: turso
+  description: Batches of SQL for Turso
+  dependencies:
+    - aff
+    - arrays
+    - bifunctors
+    - control
+    - effect
+    - either
+    - exceptions
+    - foreign
+    - maybe
+    - npm
+    - nullable
+    - prelude
+    - strings
+    - yoga-json
+  test:
+    main: Test.Turso.Main
+    dependencies:
+      - foldable-traversable
+      - node-process
+      - parallel
+      - spec
+      - spec-node

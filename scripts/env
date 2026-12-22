@@ -1,0 +1,4 @@
+# For the other scripts: our own compiler and tools before those of the system.
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source versions.env
+export PATH="$PWD/scripts/bin:$PWD/.tools/bin:$PWD/node_modules/.bin:$PATH"

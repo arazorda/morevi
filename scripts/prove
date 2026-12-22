@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Only builds the proofs and what they need, which has no npm imports. With unknown JavaScript in it, a
+# check has to try far more orders.
+set -euo pipefail
+source "$(dirname "$0")/env"
+
+node .tools/purescript-prove/cli/dist/cli.js -p morevi-proofs --backend-es "$@"
