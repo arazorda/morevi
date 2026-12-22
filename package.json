@@ -15,7 +15,9 @@
     "format:check": "scripts/format check"
   },
   "dependencies": {
-    "@tursodatabase/serverless": "1.4.1"
+    "@tursodatabase/serverless": "1.4.1",
+    "@vercel/functions": "4.0.7",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

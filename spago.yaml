@@ -13,3 +13,14 @@ workspace:
       path: .tools/purescript-prove/packages/prove-network
     prove-turso:
       path: .tools/purescript-prove/packages/prove-turso
+    tanstack-router:
+      git: https://github.com/arazorda/purescript-react-tanstack-start.git
+      ref: 80ba93676497b414926b708c97fe5da08051b7ee
+      subdir: packages/purescript-tanstack-router
+    tanstack-start:
+      git: https://github.com/arazorda/purescript-react-tanstack-start.git
+      ref: 80ba93676497b414926b708c97fe5da08051b7ee
+      subdir: packages/purescript-tanstack-start
+    react-basic-dom:
+      git: https://github.com/arazorda/purescript-react-basic-dom.git
+      ref: d2b190a4c50bf013790750830b5cccf3a0a0fa7f

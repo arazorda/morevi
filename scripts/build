@@ -3,6 +3,19 @@
 set -euo pipefail
 source "$(dirname "$0")/env"
 
+if [ -d apps/web/src/Routes ]; then
+  node --input-type=module --eval '
+    import path from "node:path";
+    import { syncPureScriptRoutes } from "./apps/web/node_modules/vite-plugin-purescript-start/src/routes.js";
+    syncPureScriptRoutes({
+      pursSrcDir: path.resolve("apps/web/src"),
+      pursOutputDir: path.resolve("output-es"),
+      shimRoutesDir: path.resolve("apps/web/.tanstack-purs/routes"),
+      pursOnly: true,
+    });
+  '
+fi
+
 spago build --strict --pedantic-packages
 purs-backend-es build
 # It doesn't know the JavaScript that our compiler generates for npm imports.

@@ -1,8 +1,15 @@
 .env
+.nitro/
+.output/
 .purs-prove/
 .spago/
 .spec-results
-.tools/
+.tanstack/
+.tanstack-purs/
+.tools
+.vercel/
+dist/
 node_modules/
 output-es/
 output/
+**/src/Generated/Routes.purs
