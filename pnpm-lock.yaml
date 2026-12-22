@@ -18,6 +18,9 @@ importers:
         specifier: 0.35.6
         version: 0.35.6(@types/node@22.20.8)
     devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.8
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -68,8 +71,8 @@ importers:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vite-plugin-purescript-start:
-        specifier: github:arazorda/purescript-react-tanstack-start#80ba93676497b414926b708c97fe5da08051b7ee&path:/packages/vite-plugin-purescript-start
-        version: https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/80ba93676497b414926b708c97fe5da08051b7ee#path:/packages/vite-plugin-purescript-start(@tanstack/react-start@1.170.1(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: github:arazorda/purescript-react-tanstack-start#dc92a44b502806888823085e1a2a202921c01ccb&path:/packages/vite-plugin-purescript-start
+        version: https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/dc92a44b502806888823085e1a2a202921c01ccb#path:/packages/vite-plugin-purescript-start(@tanstack/react-start@1.170.1(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vitest:
         specifier: ^4.1.0
         version: 4.1.12(@types/node@22.20.8)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1530,9 +1533,10 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  vite-plugin-purescript-start@https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/80ba93676497b414926b708c97fe5da08051b7ee#path:/packages/vite-plugin-purescript-start:
-    resolution: {path: /packages/vite-plugin-purescript-start, tarball: https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/80ba93676497b414926b708c97fe5da08051b7ee}
+  vite-plugin-purescript-start@https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/dc92a44b502806888823085e1a2a202921c01ccb#path:/packages/vite-plugin-purescript-start:
+    resolution: {path: /packages/vite-plugin-purescript-start, tarball: https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/dc92a44b502806888823085e1a2a202921c01ccb}
     version: 0.1.0
+    hasBin: true
     peerDependencies:
       '@tanstack/react-start': ^1.170.0
       vite: '>=8.0.0'
@@ -2999,7 +3003,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  vite-plugin-purescript-start@https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/80ba93676497b414926b708c97fe5da08051b7ee#path:/packages/vite-plugin-purescript-start(@tanstack/react-start@1.170.1(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  vite-plugin-purescript-start@https://codeload.github.com/arazorda/purescript-react-tanstack-start/tar.gz/dc92a44b502806888823085e1a2a202921c01ccb#path:/packages/vite-plugin-purescript-start(@tanstack/react-start@1.170.1(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@babel/parser': 7.29.21
       '@tanstack/react-start': 1.170.1(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))

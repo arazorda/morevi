@@ -13,22 +13,23 @@ import Prelude
 import Catalogue.Types (RecordDetail, RecordSummary)
 import Data.Maybe (Maybe(..))
 import Effect.Aff.Class (liftAff)
-import Server.Cache (setNotFoundCacheHeaders, setPublicCacheHeaders)
-import Server.Database (findRecordBySlug, getDatabase, listRecords)
+import Server.Cache (publicCacheHeaders, setNotFoundCacheHeaders, setPublicCacheHeaders)
+import Server.Database (findRecordBySlug, getDatabase, getPublicDatabase, listRecords)
 import TanStack.Router (safeFromWire)
-import TanStack.Start (GET(..), ServerFn, createServerFn, throwServerNotFound)
+import TanStack.Start (GET(..), ServerFn, createPublicGetFn, createServerFn, throwServerNotFound)
 
+-- | Public CDN-cached catalogue list using `createPublicGetFn` (`PublicServerM` statically
+-- | forbids cookie/session/header reads and attaches CDN cache headers only on success).
 getCatalogue :: ServerFn GET Unit (Array RecordSummary)
-getCatalogue = createServerFn GET
-  { handler: \_ -> do
-      db <- getDatabase
-      records <- liftAff (listRecords db)
-      setPublicCacheHeaders
-        { cdnMaxAge: 3600
-        , staleWhileRevalidate: 86400
-        , tags: [ "catalogue" ]
-        }
-      pure records
+getCatalogue = createPublicGetFn
+  { cacheHeaders: publicCacheHeaders
+      { cdnMaxAge: 3600
+      , staleWhileRevalidate: 86400
+      , tags: [ "catalogue" ]
+      }
+  , handler: \_ -> do
+      db <- getPublicDatabase
+      liftAff (listRecords db)
   }
 
 getRecord :: ServerFn GET { slug :: String } RecordDetail

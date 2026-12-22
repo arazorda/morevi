@@ -371,7 +371,7 @@ describe("Phase 3 primitives: SHA-256, CSPRNG IDs, AuthCookie, and CacheService"
     ];
     for (const s of samples) {
       const expected = crypto.createHash("sha256").update(s, "utf8").digest("hex");
-      expect(harnessMod.sha256Utf8HexJs(s)).toBe(expected);
+      expect(harnessMod.sha256Utf8HexJs(s)()).toBe(expected);
     }
   });
 
@@ -404,16 +404,16 @@ describe("Phase 3 primitives: SHA-256, CSPRNG IDs, AuthCookie, and CacheService"
     ]);
 
     expect(harnessMod.buildBrowserIdCookieJs({ value: "brw_abc", secure: false })).toBe(
-      "morevi_browser_id=brw_abc; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000"
+      "morevi_browser_id=brw_abc; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax"
     );
     expect(harnessMod.buildBrowserIdCookieJs({ value: "brw_abc", secure: true })).toBe(
-      "morevi_browser_id=brw_abc; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000; Secure"
+      "morevi_browser_id=brw_abc; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax"
     );
     expect(
       harnessMod.buildSessionCookieJs({ value: "tok_xyz", maxAgeSeconds: 3600, secure: true })
-    ).toBe("morevi_session=tok_xyz; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600; Secure");
+    ).toBe("morevi_session=tok_xyz; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Lax");
     expect(harnessMod.clearSessionCookieJs({ secure: true })).toBe(
-      "morevi_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Secure"
+      "morevi_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"
     );
   });
 
@@ -492,7 +492,7 @@ describe("Phase 3 E2E: Checkout, RSA-signed Bank Callback, Return Page, and Outb
 
     const setCookies = getHeaders(checkoutRes, "set-cookie");
     expect(setCookies).toHaveLength(1);
-    expect(setCookies[0]).toMatch(/^morevi_browser_id=brw_[0-9a-f]{32}; HttpOnly; Path=\/; SameSite=Lax; Max-Age=2592000; Secure$/);
+    expect(setCookies[0]).toMatch(/^morevi_browser_id=brw_[0-9a-f]{32}; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
     const browserCookie = extractCookiePair(setCookies[0]);
 
     const checkoutBody = parseBody(checkoutRes);
@@ -852,7 +852,7 @@ describe("Phase 3 E2E: Passwordless OTP Auth & Admin Endpoints", () => {
       expect(getHeader(verifyRes, "cache-control")).toBe("no-store");
       const setCookies = getHeaders(verifyRes, "set-cookie");
       expect(setCookies).toHaveLength(1);
-      expect(setCookies[0]).toMatch(/^morevi_session=[0-9a-f]{64}; HttpOnly; Path=\/; SameSite=Lax; Max-Age=2592000$/);
+      expect(setCookies[0]).toMatch(/^morevi_session=[0-9a-f]{64}; Max-Age=2592000; Path=\/; HttpOnly; SameSite=Lax$/);
 
       // Reusing same code fails with 401 code_already_used
       const reuseRes = await h.authVerify({
@@ -1018,7 +1018,7 @@ describe("Phase 3 E2E: Passwordless OTP Auth & Admin Endpoints", () => {
     const logoutRes = await h.authLogout({ cookieHeader: adminLogin.cookie });
     expect(logoutRes.status).toBe(200);
     expect(getHeaders(logoutRes, "set-cookie")[0]).toBe(
-      "morevi_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"
+      "morevi_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"
     );
 
     const afterLogout = await h.adminAlerts({

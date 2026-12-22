@@ -102,28 +102,7 @@ sumAppendNothingRight xs ys =
 
 charDigitRoundTrip :: Int -> Theorem
 charDigitRoundTrip d =
-  theorem (holds (d >= 0 && d < 10) ==> (charDigit (digitChar d) === Just d))
-    case d == 0 of
-      true -> qed
-      false -> case d == 1 of
-        true -> qed
-        false -> case d == 2 of
-          true -> qed
-          false -> case d == 3 of
-            true -> qed
-            false -> case d == 4 of
-              true -> qed
-              false -> case d == 5 of
-                true -> qed
-                false -> case d == 6 of
-                  true -> qed
-                  false -> case d == 7 of
-                    true -> qed
-                    false -> case d == 8 of
-                      true -> qed
-                      false -> case d == 9 of
-                        true -> qed
-                        false -> qed
+  theorem (holds (d >= 0 && d < 10) ==> (charDigit (digitChar d) === Just d)) qed
 
 digitCharNotDot :: Int -> Theorem
 digitCharNotDot d =

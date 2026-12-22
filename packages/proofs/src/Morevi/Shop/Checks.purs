@@ -775,7 +775,7 @@ loginCodeRateLimitAndSingleUse = everyOrder do
   let
     latestSent = do
       latestRow <- Array.last (Array.filter (\c -> c.email == "user@example.com") codes)
-      Array.find (\m -> services.ids.hashLoginCode m.code == latestRow.codeHash) mailSt.sentLoginCodes
+      Array.find (\m -> ("hash:" <> m.code) == latestRow.codeHash) mailSt.sentLoginCodes
   case latestSent of
     Nothing -> pure false
     Just lastSent -> do

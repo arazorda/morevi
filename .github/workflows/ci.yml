@@ -67,5 +67,5 @@ jobs:
       - run: scripts/build
       - run: scripts/prove
       - run: scripts/test
-      - run: pnpm --filter @morevi/web build
+      - run: PURS_START_SKIP_BUILD=1 pnpm --filter @morevi/web build
       - run: pnpm --filter @morevi/web test

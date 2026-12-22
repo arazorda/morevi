@@ -3,7 +3,6 @@ package:
   description: TanStack Start web application for Morevi
   dependencies:
     - aff
-    - aff-promise
     - arraybuffer
     - arraybuffer-types
     - arrays
@@ -22,10 +21,10 @@ package:
     - morevi-core
     - morevi-shop
     - newtype
-    - node-buffer
     - node-process
     - now
     - npm
+    - nullable
     - parallel
     - prelude
     - react-basic-dom
@@ -36,9 +35,8 @@ package:
     - tuples
     - turso
     - yoga-json
-    - yoga-subtlecrypto
   test:
     main: Test.Web.ShopHarness
     dependencies:
-      - nullable
+      - aff-promise
       - refs

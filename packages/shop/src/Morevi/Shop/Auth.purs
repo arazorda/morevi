@@ -40,8 +40,8 @@ requestLoginCode services { email: rawEmail, language } = do
     now <- services.clock.now
     codeId <- services.ids.newLoginCodeId
     code <- services.ids.newLoginCode
+    codeHash <- services.ids.hashLoginCode code
     let
-      codeHash = services.ids.hashLoginCode code
       expiresAt = Time.otpExpiresAt now
       rateLimitWindowStart = Timestamp (Time.toEpochMs now - Time.toMilliseconds loginCodeRateLimitWindow)
     services.db.createLoginCode
@@ -72,7 +72,7 @@ verifyLoginCode services { email: rawEmail, code } = do
     pure (Left AuthInvalidEmail)
   else do
     now <- services.clock.now
-    let codeHash = services.ids.hashLoginCode (String.trim code)
+    codeHash <- services.ids.hashLoginCode (String.trim code)
     services.db.verifyLoginCode { email, codeHash, now } >>= case _ of
       LoginCodeVerified verifiedEmail -> pure (Right verifiedEmail)
       LoginCodeNotFound -> pure (Left AuthCodeNotFound)

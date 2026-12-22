@@ -2,6 +2,8 @@
 module Server.Cache
   ( PublicCacheSpec
   , InvalidationResult
+  , publicCacheHeaders
+  , notFoundCacheHeaders
   , setPublicCacheHeaders
   , setNotFoundCacheHeaders
   , invalidateCacheTags
@@ -13,9 +15,11 @@ import Prelude
 import Control.Parallel (parOneOf)
 import Data.Array (drop, null, take)
 import Data.Either (Either(..))
+import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
 import Data.Time.Duration (Milliseconds(..))
+import Data.Tuple (Tuple(..))
 import Effect.Aff (Aff, delay, message, try)
 import Effect.Aff.Class (liftAff)
 import Effect.Class (liftEffect)
@@ -48,26 +52,36 @@ type InvalidationResult =
   , detail :: String
   }
 
--- | Set Vercel CDN + browser revalidation headers and cache tags.
--- | Call ONLY after data has succeeded so error responses are never cached.
-setPublicCacheHeaders :: PublicCacheSpec -> ServerM Unit
-setPublicCacheHeaders spec = do
-  setResponseHeader "Vercel-CDN-Cache-Control"
-    ( "public, s-maxage=" <> show spec.cdnMaxAge
-        <> ", stale-while-revalidate="
-        <> show spec.staleWhileRevalidate
-    )
-  setResponseHeader "Cache-Control" "public, max-age=0, must-revalidate"
-  unless (null spec.tags) do
-    setResponseHeader "Vercel-Cache-Tag" (String.joinWith "," spec.tags)
+-- | Pure Vercel CDN + browser revalidation headers for `createPublicGetFn`.
+publicCacheHeaders :: PublicCacheSpec -> Array (Tuple String String)
+publicCacheHeaders spec =
+  [ Tuple "Vercel-CDN-Cache-Control"
+      ( "public, s-maxage=" <> show spec.cdnMaxAge
+          <> ", stale-while-revalidate="
+          <> show spec.staleWhileRevalidate
+      )
+  , Tuple "Cache-Control" "public, max-age=0, must-revalidate"
+  ]
+    <> if null spec.tags then [] else [ Tuple "Vercel-Cache-Tag" (String.joinWith "," spec.tags) ]
 
 -- | Short TTL + `catalogue` tag for 404 pages so newly published records are not stuck behind a 404.
-setNotFoundCacheHeaders :: ServerM Unit
-setNotFoundCacheHeaders = setPublicCacheHeaders
+notFoundCacheHeaders :: Array (Tuple String String)
+notFoundCacheHeaders = publicCacheHeaders
   { cdnMaxAge: 60
   , staleWhileRevalidate: 300
   , tags: [ "catalogue" ]
   }
+
+-- | Set Vercel CDN + browser revalidation headers and cache tags.
+-- | Call ONLY after data has succeeded so error responses are never cached.
+setPublicCacheHeaders :: PublicCacheSpec -> ServerM Unit
+setPublicCacheHeaders spec =
+  traverse_ (\(Tuple k v) -> setResponseHeader k v) (publicCacheHeaders spec)
+
+-- | Set short TTL + `catalogue` tag on 404 responses inside `ServerM`.
+setNotFoundCacheHeaders :: ServerM Unit
+setNotFoundCacheHeaders =
+  traverse_ (\(Tuple k v) -> setResponseHeader k v) notFoundCacheHeaders
 
 -- | Invalidate Vercel CDN cache entries via `/v1/edge-cache/invalidate-by-tags`,
 -- | chunking past Vercel's 16-tag-per-request limit and catching network failures.

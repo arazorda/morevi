@@ -219,8 +219,9 @@ SQL itself isn't proved. The same cases run against `sqld` in tests, and once ag
 
 ## The compiler
 
-We use the fork at https://github.com/arazorda/purescript, branch `lazy-imports`, commit `de15056e`. It
-checks calls to npm packages against their TypeScript types and generates the JavaScript.
+We use the fork at https://github.com/arazorda/purescript, branch `lazy-imports`, commit `4289dd39`. It
+checks calls to npm packages (including `sharp`, `@tursodatabase/serverless`, `@vercel/functions`,
+and `node:crypto`) against their TypeScript types and generates the JavaScript.
 
 `scripts/bin/purs` is that compiler with the option it needs to check npm imports. With that folder on
 the `PATH`, Spago, your Vite plugin and editors work without knowing about it. `scripts/build` then
@@ -241,9 +242,10 @@ What follows from it:
 
 ## purescript-prove
 
-Morevi uses commit `2b7d5a1`, which has the two things we needed plus subsequent Lean (`claim`,
-per-theorem caching), concurrent (Source-DPOR, `requestUnreliably`, `partition`), Turso-model
-(`RETURNING`, `upsert`, FK delete actions, `outside`), and state-machine fixes:
+Morevi uses commit `497445a`, which has the two things we needed plus subsequent Lean (`claim`,
+bounded `Int`/`Char` case splitting, per-theorem caching), concurrent (Source-DPOR,
+`requestUnreliably`, `partition`), Turso-model (`RETURNING`, `upsert`, FK delete actions, `outside`),
+and state-machine fixes:
 
 1. **A model of Turso**, `prove-turso`: batches that happen completely or not at all, compared with
    `sqld` in its tests.
@@ -271,12 +273,11 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 
 | Where | What | Until then | Needed by |
 |---|---|---|---|
-| `purescript-react-tanstack-start` | Done on `main` (`80ba936`): `TanStack.Router.Locale` shares route files for `/` and `/en`, and `buildCommand` runs `purs-backend-es` in `vite build` | — | Done |
-| | A `GET` server function for public data: it can't read cookies, and sets cache headers only once it has succeeded. That makes two rules above into types | We keep to the rules by hand | 6, optional |
-| | A test of a build for Vercel | Our skeleton shows it | Optional |
-| Compiler fork | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
-| | `purs graph` accepts `--npm-worker` | `scripts/bin/purs` leaves it out | Optional |
-| `purescript-prove` | Updated to `2b7d5a1`. `uniqueMaybe` and `updateReturning` model our Turso batches | | |
+| `purescript-react-tanstack-start` | Done on `main` (`dc92a44`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`, `PublicServerM` / `createPublicGetFn`, pure HTTP cookies, and `runTestApiRoute` | — | Done |
+| | A test of a build for Vercel | Our skeleton + E2E tests show it | Optional |
+| Compiler fork | Done on `lazy-imports` (`4289dd39`): `Uint8Array`/`Buffer`, `Nullable` optional fields (`sharp`), `node:*` (`node:crypto`), and `purs graph --npm-worker` | Zero handwritten JS FFI in `morevi` | Done |
+| | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
+| `purescript-prove` | Updated to `497445a` (bounded `Int`/`Char` Lean splitting, `RETURNING *`, DPOR/CLI fixes) | — | Done |
 | `react-basic-dom` fork | Nothing found, but so far we only built with it | | |
 | `purs-backend-es`, not ours | Copy the JavaScript that the fork generates | `scripts/build` copies it | Optional |
 | `purs-tidy`, not ours | Read npm imports | Those files aren't formatted | Optional |

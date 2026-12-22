@@ -21,6 +21,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@types/node": "^22.15.0",
     "esbuild": "0.28.2",
     "purs-backend-es": "1.4.3",
     "purs-tidy": "0.11.1",

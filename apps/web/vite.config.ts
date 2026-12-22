@@ -8,7 +8,6 @@ export default defineConfig({
     purescriptTanStackStart({
       pursOutputDir: "../../output-es",
       buildCommand: "./scripts/build",
-      strict: { allow: ["Server.Image"] },
     }),
     nitro({
       preset: "vercel",

@@ -1,5 +1,5 @@
--- | Pure HTTP `Cookie` header parsing and `Set-Cookie` header builders for checkout browser
--- | identity (`morevi_browser_id`) and authenticated sessions (`morevi_session`).
+-- | Domain cookie configuration and helpers built on `TanStack.Start`'s validated HTTP cookie
+-- | primitives (`withCookieOptions`, `clearCookieWithOptions`, `defaultSecureCookieOptions`).
 -- |
 -- | IMPORTANT: `morevi_browser_id` MUST ONLY be set on uncached checkout requests, NEVER on
 -- | cached catalogue or product pages (`PLAN.md`).
@@ -10,19 +10,28 @@ module Server.AuthCookie
   , sessionMaxAgeSeconds
   , parseCookies
   , lookupCookie
-  , buildBrowserIdSetCookie
-  , buildSessionSetCookie
-  , clearSessionSetCookie
-  , isSecureCookieContext
+  , browserIdCookieOptions
+  , sessionCookieOptions
+  , withBrowserIdCookie
+  , withSessionCookie
+  , clearSessionCookie
   ) where
 
 import Prelude
 
 import Data.Array as Array
 import Data.Maybe (Maybe(..))
-import Data.String (Pattern(..), split, toLower, trim)
+import Data.String (Pattern(..), split, trim)
 import Data.String.CodeUnits as CodeUnits
 import Data.Tuple (Tuple(..))
+import TanStack.Start
+  ( ApiResponse
+  , CookieOptions
+  , clearCookieWithOptions
+  , defaultSecureCookieOptions
+  , devCookieOptions
+  , withCookieOptions
+  )
 
 browserIdCookieName :: String
 browserIdCookieName = "morevi_browser_id"
@@ -64,50 +73,27 @@ lookupCookie name mHeader = do
   Tuple _ value <- Array.find (\(Tuple k _) -> k == name) (parseCookies header)
   if value == "" then Nothing else Just value
 
--- | Build `Set-Cookie` for `morevi_browser_id` (`HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000`,
--- | plus `Secure` when served over HTTPS).
-buildBrowserIdSetCookie :: { value :: String, secure :: Boolean } -> String
-buildBrowserIdSetCookie { value, secure } =
-  browserIdCookieName
-    <> "="
-    <> value
-    <> "; HttpOnly; Path=/; SameSite=Lax; Max-Age="
-    <> show browserIdMaxAgeSeconds
-    <> if secure then "; Secure" else ""
+baseOptions :: Boolean -> CookieOptions
+baseOptions secure = if secure then defaultSecureCookieOptions else devCookieOptions
 
--- | Build `Set-Cookie` for `morevi_session` (`HttpOnly; Path=/; SameSite=Lax; Max-Age=<n>`,
--- | plus `Secure` when served over HTTPS).
-buildSessionSetCookie :: { value :: String, maxAgeSeconds :: Int, secure :: Boolean } -> String
-buildSessionSetCookie { value, maxAgeSeconds, secure } =
-  sessionCookieName
-    <> "="
-    <> value
-    <> "; HttpOnly; Path=/; SameSite=Lax; Max-Age="
-    <> show (max 0 maxAgeSeconds)
-    <> if secure then "; Secure" else ""
+browserIdCookieOptions :: Boolean -> CookieOptions
+browserIdCookieOptions secure = (baseOptions secure) { maxAge = Just browserIdMaxAgeSeconds }
 
--- | Build clearing `Set-Cookie` for `morevi_session` (`Max-Age=0`) on logout.
-clearSessionSetCookie :: { secure :: Boolean } -> String
-clearSessionSetCookie { secure } =
-  sessionCookieName
-    <> "=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"
-    <> if secure then "; Secure" else ""
+sessionCookieOptions :: { maxAgeSeconds :: Int, secure :: Boolean } -> CookieOptions
+sessionCookieOptions { maxAgeSeconds, secure } =
+  (baseOptions secure) { maxAge = Just (max 0 maxAgeSeconds) }
 
--- | Determine whether cookies should include the `Secure` attribute based on `X-Forwarded-Proto`
--- | or the request URL scheme (`false` for plain `http://localhost` / `http://127.0.0.1`).
-isSecureCookieContext :: { forwardedProto :: Maybe String, requestUrl :: String } -> Boolean
-isSecureCookieContext { forwardedProto, requestUrl } = case forwardedProto of
-  Just proto ->
-    let
-      first = toLower (trim (Array.head (split (Pattern ",") proto) # maybeEmpty))
-    in
-      first == "https"
-  Nothing ->
-    let
-      lowered = toLower (trim requestUrl)
-    in
-      CodeUnits.take 8 lowered == "https://"
-  where
-  maybeEmpty = case _ of
-    Just s -> s
-    Nothing -> ""
+-- | Append validated `Set-Cookie` for `morevi_browser_id` on an `ApiResponse`.
+withBrowserIdCookie :: { value :: String, secure :: Boolean } -> ApiResponse -> ApiResponse
+withBrowserIdCookie { value, secure } =
+  withCookieOptions browserIdCookieName value (browserIdCookieOptions secure)
+
+-- | Append validated `Set-Cookie` for `morevi_session` on an `ApiResponse`.
+withSessionCookie :: { value :: String, maxAgeSeconds :: Int, secure :: Boolean } -> ApiResponse -> ApiResponse
+withSessionCookie { value, maxAgeSeconds, secure } =
+  withCookieOptions sessionCookieName value (sessionCookieOptions { maxAgeSeconds, secure })
+
+-- | Append validated clearing `Set-Cookie` (`Max-Age=0`) for `morevi_session` on logout.
+clearSessionCookie :: { secure :: Boolean } -> ApiResponse -> ApiResponse
+clearSessionCookie { secure } =
+  clearCookieWithOptions sessionCookieName (baseOptions secure)

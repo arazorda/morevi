@@ -389,7 +389,7 @@ type IdService =
   , newOutboxId :: Aff String
   , newLoginCodeId :: Aff String
   , newLoginCode :: Aff String
-  , hashLoginCode :: String -> String
+  , hashLoginCode :: String -> Aff String
   }
 
 type CacheService =

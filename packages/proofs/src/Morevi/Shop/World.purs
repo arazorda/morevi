@@ -411,7 +411,7 @@ idService world =
   , newOutboxId: nextId "out-"
   , newLoginCodeId: nextId "otp-"
   , newLoginCode: nextId "CODE-"
-  , hashLoginCode: \c -> "hash:" <> c
+  , hashLoginCode: \c -> pure ("hash:" <> c)
   }
   where
   nextId prefix = liftEffect do

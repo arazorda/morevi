@@ -22,7 +22,6 @@ import Data.String.CodeUnits as CodeUnits
 import Effect.Class (liftEffect)
 import Mail as Mail
 import Morevi.Shop.Types (DatabaseService)
-import Server.AuthCookie (isSecureCookieContext)
 import Server.ShopAdapters
   ( bankServiceFromClient
   , liveCacheService
@@ -40,10 +39,9 @@ import TanStack.Start
   , HttpStatus(..)
   , ServerM
   , ServerRef
-  , apiRequestHeader
-  , apiRequestUrl
   , createServerRef
   , getServerEnv
+  , isSecureApiRequest
   , jsonResponse
   , readServerRef
   , withResponseHeader
@@ -169,10 +167,7 @@ buildShopApiEnv request backend = do
     shopAlertEmails = case alertEmailsRaw of
       Nothing -> []
       Just raw -> Array.filter (_ /= "") (map trim (split (Pattern ",") raw))
-    secureCookies = isSecureCookieContext
-      { forwardedProto: apiRequestHeader "x-forwarded-proto" request
-      , requestUrl: apiRequestUrl request
-      }
+    secureCookies = isSecureApiRequest { xForwardedProto: true } request
 
   bankClient <- getOrCreateBankClient bankConfig
   let

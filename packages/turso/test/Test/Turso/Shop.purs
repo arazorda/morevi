@@ -151,7 +151,7 @@ makeServices db env =
       , newOutboxId: nextId "out-"
       , newLoginCodeId: nextId "otp-"
       , newLoginCode: nextId "CODE-"
-      , hashLoginCode: \c -> "sha256:" <> c
+      , hashLoginCode: \c -> pure ("sha256:" <> c)
       }
   , cache:
       { invalidateProducts: \pids -> liftEffect (Ref.modify_ (_ <> pids) env.invalidatedProducts)

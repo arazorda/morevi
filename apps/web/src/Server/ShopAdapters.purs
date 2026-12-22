@@ -358,8 +358,8 @@ liveIdService =
   , hashLoginCode: sha256Utf8Hex
   }
 
--- | Synchronous SHA-256 hex digest for session tokens (mirrors `hashLoginCode`).
-hashSecretToken :: String -> String
+-- | SHA-256 hex digest for session tokens (mirrors `hashLoginCode`, backed by OpenSSL `node:crypto`).
+hashSecretToken :: String -> Aff String
 hashSecretToken = sha256Utf8Hex
 
 -- | Mint a CSPRNG browser identity token for `morevi_browser_id`.

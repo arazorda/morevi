@@ -33,12 +33,12 @@ import Morevi.Order (AlertKind(..))
 import Morevi.Shop (BankReceiptStatus(..), CronSummary)
 import Morevi.Time (Timestamp(..))
 import Server.AuthCookie
-  ( buildBrowserIdSetCookie
-  , buildSessionSetCookie
-  , clearSessionSetCookie
+  ( clearSessionCookie
   , parseCookies
+  , withBrowserIdCookie
+  , withSessionCookie
   )
-import Server.Crypto (sha256Utf8Hex)
+import Server.Crypto (sha256Utf8HexEffect)
 import Server.ShopAdapters
   ( bankServiceFromClient
   , liveCacheService
@@ -61,7 +61,7 @@ import Server.ShopApi
   , handleShopCronTick
   )
 import Server.ShopQueries (UpsertProductInput)
-import TanStack.Start (ApiResponse, ApiResponseBody(..), statusCode)
+import TanStack.Start (ApiResponse, ApiResponseBody(..), HttpStatus(..), emptyResponse, statusCode)
 import Test.Web.InMemoryShop (findOrderByIdRaw, getProductStock, newInMemoryShop)
 
 main :: Effect Unit
@@ -334,17 +334,22 @@ createHarness cfg = do
         pure { orderId, orderNumber, accessToken, idempotencyKey, outboxId, loginCodeId, loginCode }
     }
 
-sha256Utf8HexJs :: String -> String
-sha256Utf8HexJs = sha256Utf8Hex
+sha256Utf8HexJs :: String -> Effect String
+sha256Utf8HexJs = sha256Utf8HexEffect
 
 parseCookiesJs :: String -> Array { name :: String, value :: String }
 parseCookiesJs = map (\(Tuple name value) -> { name, value }) <<< parseCookies
 
+firstSetCookie :: ApiResponse -> String
+firstSetCookie res = case Array.find (\(Tuple k _) -> k == "set-cookie") res.headers of
+  Just (Tuple _ v) -> v
+  Nothing -> ""
+
 buildBrowserIdCookieJs :: { value :: String, secure :: Boolean } -> String
-buildBrowserIdCookieJs = buildBrowserIdSetCookie
+buildBrowserIdCookieJs opts = firstSetCookie (withBrowserIdCookie opts (emptyResponse StatusOK))
 
 buildSessionCookieJs :: { value :: String, maxAgeSeconds :: Int, secure :: Boolean } -> String
-buildSessionCookieJs = buildSessionSetCookie
+buildSessionCookieJs opts = firstSetCookie (withSessionCookie opts (emptyResponse StatusOK))
 
 clearSessionCookieJs :: { secure :: Boolean } -> String
-clearSessionCookieJs = clearSessionSetCookie
+clearSessionCookieJs opts = firstSetCookie (clearSessionCookie opts (emptyResponse StatusOK))

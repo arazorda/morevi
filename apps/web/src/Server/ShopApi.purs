@@ -71,12 +71,12 @@ import Morevi.Shop
 import Morevi.Time as Time
 import Server.AuthCookie
   ( browserIdCookieName
-  , buildBrowserIdSetCookie
-  , buildSessionSetCookie
-  , clearSessionSetCookie
+  , clearSessionCookie
   , lookupCookie
   , sessionCookieName
   , sessionMaxAgeSeconds
+  , withBrowserIdCookie
+  , withSessionCookie
   )
 import Server.Crypto (verifyBearerSecret)
 import Server.ShopAdapters (alertKindCode, hashSecretToken, newBrowserId, newSessionId, newSessionToken)
@@ -84,7 +84,6 @@ import Server.ShopQueries (ShopQueries)
 import TanStack.Start
   ( ApiResponse
   , HttpStatus(..)
-  , appendApiResponseHeader
   , jsonResponse
   , withResponseHeader
   )
@@ -132,12 +131,7 @@ handleCheckout env { cookieHeader, rawBody } = do
     withBrowserCookie res = case mintedBrowserId of
       Nothing -> noStore res
       Just bid ->
-        noStore
-          ( appendApiResponseHeader
-              "set-cookie"
-              (buildBrowserIdSetCookie { value: bid, secure: env.secureCookies })
-              res
-          )
+        noStore (withBrowserIdCookie { value: bid, secure: env.secureCookies } res)
   case decodeCheckoutBody rawBody of
     Left { code, message } ->
       pure (withBrowserCookie (jsonResponse StatusBadRequest { ok: false, error: code, message }))
@@ -378,9 +372,9 @@ handleAuthVerify env { rawBody } = case JSON.readJSON rawBody of
         sessionId <- newSessionId
         sessionToken <- newSessionToken
         now <- env.services.clock.now
+        tokenHash <- hashSecretToken sessionToken
         let
           expiresAt = Time.addDuration now (Time.seconds (toNumber sessionMaxAgeSeconds))
-          tokenHash = hashSecretToken sessionToken
         env.queries.createSession
           { id: sessionId
           , tokenHash
@@ -389,15 +383,13 @@ handleAuthVerify env { rawBody } = case JSON.readJSON rawBody of
           , expiresAt
           }
         isAdmin <- env.queries.isAdminEmail verifiedEmail
-        let
-          setCookieHeader = buildSessionSetCookie
-            { value: sessionToken
-            , maxAgeSeconds: sessionMaxAgeSeconds
-            , secure: env.secureCookies
-            }
         pure
           $ noStore
-          $ appendApiResponseHeader "set-cookie" setCookieHeader
+          $ withSessionCookie
+              { value: sessionToken
+              , maxAgeSeconds: sessionMaxAgeSeconds
+              , secure: env.secureCookies
+              }
           $ jsonResponse StatusOK
               { ok: true
               , email: verifiedEmail
@@ -426,13 +418,14 @@ handleAuthVerify env { rawBody } = case JSON.readJSON rawBody of
 handleAuthLogout :: ShopApiEnv -> { cookieHeader :: Maybe String } -> Aff ApiResponse
 handleAuthLogout env { cookieHeader } = do
   case lookupCookie sessionCookieName cookieHeader of
-    Just sessionToken ->
-      env.queries.deleteSessionByTokenHash (hashSecretToken sessionToken)
+    Just sessionToken -> do
+      tokenHash <- hashSecretToken sessionToken
+      env.queries.deleteSessionByTokenHash tokenHash
     Nothing ->
       pure unit
   pure
     $ noStore
-    $ appendApiResponseHeader "set-cookie" (clearSessionSetCookie { secure: env.secureCookies })
+    $ clearSessionCookie { secure: env.secureCookies }
     $ jsonResponse StatusOK { ok: true }
 
 -- | Runs the periodic shop maintenance tick inline (for `/api/cron`) and prunes expired
@@ -587,7 +580,8 @@ lookupActiveSession env cookieHeader = case lookupCookie sessionCookieName cooki
   Nothing -> pure Nothing
   Just token -> do
     now <- env.services.clock.now
-    env.queries.findSessionByTokenHash { tokenHash: hashSecretToken token, now }
+    tokenHash <- hashSecretToken token
+    env.queries.findSessionByTokenHash { tokenHash, now }
 
 adminErrorResponse :: AdminError -> ApiResponse
 adminErrorResponse = case _ of
