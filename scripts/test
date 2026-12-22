@@ -15,3 +15,4 @@ if [ -z "${TURSO_DATABASE_URL:-}" ]; then
 fi
 
 node --input-type=module --eval 'import { main } from "./output-es/Test.Turso.Main/index.js"; main();'
+node --input-type=module --eval 'import { main } from "./output-es/Test.Bank.Main/index.js"; main();'
