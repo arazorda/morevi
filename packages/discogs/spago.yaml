@@ -1,0 +1,36 @@
+package:
+  name: discogs
+  description: Discogs API v2 collection and release client with resumable cursor and rate-limit awareness
+  dependencies:
+    - aff
+    - arrays
+    - bifunctors
+    - datetime
+    - effect
+    - either
+    - fetch
+    - foreign
+    - http-methods
+    - integers
+    - js-uri
+    - maybe
+    - newtype
+    - now
+    - parallel
+    - prelude
+    - strings
+    - yoga-json
+  test:
+    main: Test.Discogs.Main
+    dependencies:
+      - exceptions
+      - foldable-traversable
+      - foreign-object
+      - node-buffer
+      - node-event-emitter
+      - node-http
+      - node-net
+      - node-streams
+      - refs
+      - spec
+      - spec-node

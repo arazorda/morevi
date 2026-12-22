@@ -49,6 +49,84 @@
           ]
         }
       },
+      "discogs": {
+        "path": "packages/discogs",
+        "core": {
+          "dependencies": [
+            "aff",
+            "arrays",
+            "bifunctors",
+            "datetime",
+            "effect",
+            "either",
+            "fetch",
+            "foreign",
+            "http-methods",
+            "integers",
+            "js-uri",
+            "maybe",
+            "newtype",
+            "now",
+            "parallel",
+            "prelude",
+            "strings",
+            "yoga-json"
+          ]
+        },
+        "test": {
+          "dependencies": [
+            "exceptions",
+            "foldable-traversable",
+            "foreign-object",
+            "node-buffer",
+            "node-event-emitter",
+            "node-http",
+            "node-net",
+            "node-streams",
+            "refs",
+            "spec",
+            "spec-node"
+          ]
+        }
+      },
+      "mail": {
+        "path": "packages/mail",
+        "core": {
+          "dependencies": [
+            "aff",
+            "arrays",
+            "bifunctors",
+            "datetime",
+            "either",
+            "fetch",
+            "foreign",
+            "http-methods",
+            "integers",
+            "maybe",
+            "morevi-core",
+            "parallel",
+            "prelude",
+            "strings",
+            "yoga-json"
+          ]
+        },
+        "test": {
+          "dependencies": [
+            "effect",
+            "exceptions",
+            "foldable-traversable",
+            "foreign-object",
+            "node-buffer",
+            "node-event-emitter",
+            "node-http",
+            "node-net",
+            "node-streams",
+            "refs",
+            "spec",
+            "spec-node"
+          ]
+        }
+      },
       "morevi-core": {
         "path": "packages/core",
         "core": {
