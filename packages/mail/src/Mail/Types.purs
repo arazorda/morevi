@@ -101,10 +101,12 @@ isRetryable = case _ of
   RetryableFailure _ -> true
   PermanentRejection _ -> false
 
--- | HTTP statuses that should be retried by the email outbox: `408`, `429`, and `5xx`.
+-- | HTTP statuses that should be retried by the email outbox: `408`, `409` (concurrent
+-- | idempotent request in flight), `429`, and `5xx`.
 isRetryableStatus :: Int -> Boolean
 isRetryableStatus status =
   status == 408
+    || status == 409
     || status == 429
     || (status >= 500 && status <= 599)
 
@@ -122,10 +124,14 @@ classifySendStatus :: Int -> Maybe String -> String -> MailError
 classifySendStatus status retryAfterHeader body =
   let
     parsedErr = decodeErrorDetails body
+    errorName = parsedErr >>= _.name
     detailMsg = parsedErr >>= _.message
     retryAfterSeconds = retryAfterHeader >>= parseRetryAfterSeconds
+    isPermanentIdempotency409 =
+      status == 409
+        && (errorName == Just "invalid_idempotency_key" || errorName == Just "invalid_idempotent_request")
   in
-    if isRetryableStatus status then
+    if not isPermanentIdempotency409 && isRetryableStatus status then
       RetryableFailure
         { reason: HttpStatus status body
         , retryAfterSeconds
@@ -134,7 +140,7 @@ classifySendStatus status retryAfterHeader body =
     else if status >= 400 && status <= 499 then
       PermanentRejection
         { status: Just status
-        , errorName: parsedErr >>= _.name
+        , errorName
         , message: fromMaybe ("Mail provider rejected request with HTTP " <> show status) detailMsg
         , body
         }

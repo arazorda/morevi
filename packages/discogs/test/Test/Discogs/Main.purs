@@ -408,9 +408,9 @@ spec = do
           liftEffect $ Ref.modify_ (_ `snoc` req) reqsRef
           baseUrl <- liftEffect (Ref.read baseUrlRef)
           pure case req.url of
-            "/users/morevi/collection/folders/7/releases?page=1&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=1&per_page=3&sort=added&sort_order=asc" ->
               okJson 50 (page1Body baseUrl)
-            "/users/morevi/collection/folders/7/releases?page=2&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=2&per_page=3&sort=added&sort_order=asc" ->
               okJson 45 (page2Body baseUrl)
             "/releases/101" -> okJson 49 (releaseBody baseUrl 101)
             "/releases/102" -> okJson 48 (releaseBody baseUrl 102)
@@ -495,11 +495,11 @@ spec = do
         handler req = do
           baseUrl <- liftEffect (Ref.read baseUrlRef)
           pure case req.url of
-            "/users/morevi/collection/folders/7/releases?page=1&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=1&per_page=3&sort=added&sort_order=asc" ->
               okJson 59 (page1Body baseUrl)
-            "/users/morevi/collection/folders/7/releases?page=2&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=2&per_page=3&sort=added&sort_order=asc" ->
               okJson 58 (page2Body baseUrl)
-            "/users/morevi/collection/folders/9/releases?page=1&per_page=50" ->
+            "/users/morevi/collection/folders/9/releases?page=1&per_page=50&sort=added&sort_order=asc" ->
               okJson 57 """{"pagination":{"page":1,"pages":0,"per_page":50,"items":0},"releases":[]}"""
             _ -> { status: 404, headers: [], body: "{}", delayMs: 0 }
       withMockServer handler \baseUrl -> do
@@ -530,7 +530,7 @@ spec = do
         handler req = do
           baseUrl <- liftEffect (Ref.read baseUrlRef)
           pure case req.url of
-            "/users/morevi/collection/folders/7/releases?page=1&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=1&per_page=3&sort=added&sort_order=asc" ->
               okJson 10 (page1Body baseUrl)
             "/releases/101" -> okJson 4 (releaseBody baseUrl 101) -- drops below minRemainingRateLimit=5
             _ -> okJson 50 (releaseBody baseUrl 102)
@@ -553,7 +553,7 @@ spec = do
           -- Advance clock by 3000ms on every request
           liftEffect $ Ref.modify_ (_ + 3000.0) clockRef
           pure case req.url of
-            "/users/morevi/collection/folders/7/releases?page=1&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=1&per_page=3&sort=added&sort_order=asc" ->
               okJson 50 (page1Body baseUrl)
             "/releases/101" -> okJson 49 (releaseBody baseUrl 101)
             _ -> okJson 48 (releaseBody baseUrl 102)
@@ -576,7 +576,7 @@ spec = do
         handler req = do
           baseUrl <- liftEffect (Ref.read baseUrlRef)
           case req.url of
-            "/users/morevi/collection/folders/7/releases?page=1&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=1&per_page=3&sort=added&sort_order=asc" ->
               pure $ okJson 50 (page1Body baseUrl)
             "/releases/101" ->
               pure $ okJson 49 (releaseBody baseUrl 101)
@@ -594,7 +594,7 @@ spec = do
               else
                 pure $ okJson 58 (releaseBody baseUrl 102)
             "/releases/103" -> pure $ okJson 57 (releaseBody baseUrl 103)
-            "/users/morevi/collection/folders/7/releases?page=2&per_page=3" ->
+            "/users/morevi/collection/folders/7/releases?page=2&per_page=3&sort=added&sort_order=asc" ->
               pure $ okJson 56 (page2Body baseUrl)
             "/releases/104" -> pure $ okJson 55 (releaseBody baseUrl 104)
             "/releases/105" -> pure $ okJson 54 (releaseBody baseUrl 105)

@@ -71,6 +71,7 @@ getFolderReleases { apiBaseUrl, token, userAgent, username, folderId, page, perP
         <> show page
         <> "&per_page="
         <> show perPage
+        <> "&sort=added&sort_order=asc"
   in
     getJson { url, token, userAgent, timeoutMs }
 

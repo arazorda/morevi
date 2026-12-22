@@ -381,8 +381,8 @@ spec = do
               message `shouldEqual` "Invalid `to` email address"
             other -> fail ("expected PermanentRejection " <> show code <> ", got: " <> show other)
 
-    it "classifies 408, 429 (with Retry-After), and 5xx as RetryableFailure" do
-      modeRef <- liftEffect (Ref.new { status: 429, retryAfter: Just "12" })
+    it "classifies 408, 409 (concurrent idempotency), 429 (with Retry-After), and 5xx as RetryableFailure" do
+      modeRef <- liftEffect (Ref.new { status: 429, retryAfter: Just "12", name: "rate_limit_exceeded" })
       let
         handler _ = do
           m <- liftEffect (Ref.read modeRef)
@@ -390,19 +390,25 @@ spec = do
             headers = case m.retryAfter of
               Just val -> [ { name: "retry-after", value: val } ]
               Nothing -> []
-          pure { status: m.status, headers, body: """{"name":"rate_limit_exceeded","message":"Too many requests"}""", delayMs: 0 }
+          pure
+            { status: m.status
+            , headers
+            , body: """{"name":"""" <> m.name <> """","message":"Retryable error"}"""
+            , delayMs: 0
+            }
       withMockServer handler \baseUrl -> do
         let client = newClient (testConfig baseUrl)
         for_
-          [ { status: 408, retryAfter: Nothing, expectedRetryAfter: Nothing }
-          , { status: 429, retryAfter: Just "12", expectedRetryAfter: Just 12 }
-          , { status: 500, retryAfter: Nothing, expectedRetryAfter: Nothing }
-          , { status: 502, retryAfter: Nothing, expectedRetryAfter: Nothing }
-          , { status: 503, retryAfter: Just "5", expectedRetryAfter: Just 5 }
-          , { status: 504, retryAfter: Nothing, expectedRetryAfter: Nothing }
+          [ { status: 408, retryAfter: Nothing, expectedRetryAfter: Nothing, name: "timeout" }
+          , { status: 409, retryAfter: Nothing, expectedRetryAfter: Nothing, name: "concurrent_idempotent_requests" }
+          , { status: 429, retryAfter: Just "12", expectedRetryAfter: Just 12, name: "rate_limit_exceeded" }
+          , { status: 500, retryAfter: Nothing, expectedRetryAfter: Nothing, name: "internal_server_error" }
+          , { status: 502, retryAfter: Nothing, expectedRetryAfter: Nothing, name: "bad_gateway" }
+          , { status: 503, retryAfter: Just "5", expectedRetryAfter: Just 5, name: "service_unavailable" }
+          , { status: 504, retryAfter: Nothing, expectedRetryAfter: Nothing, name: "gateway_timeout" }
           ]
           \c -> do
-            liftEffect $ Ref.write { status: c.status, retryAfter: c.retryAfter } modeRef
+            liftEffect $ Ref.write { status: c.status, retryAfter: c.retryAfter, name: c.name } modeRef
             res <- sendEmail client
               { to: "buyer@example.com"
               , subject: "Test"
@@ -416,6 +422,21 @@ spec = do
                 isRetryable err `shouldEqual` true
                 retryAfterSeconds `shouldEqual` c.expectedRetryAfter
               other -> fail ("expected RetryableFailure " <> show c.status <> ", got: " <> show other)
+
+        -- Mismatched idempotency payload on 409 stays a PermanentRejection
+        liftEffect $ Ref.write { status: 409, retryAfter: Nothing, name: "invalid_idempotent_request" } modeRef
+        perm409 <- sendEmail client
+          { to: "buyer@example.com"
+          , subject: "Test"
+          , html: "<p>Hi</p>"
+          , text: "Hi"
+          , replyTo: Nothing
+          , idempotencyKey: Just "outbox-retry-1"
+          }
+        case perm409 of
+          Left err@(PermanentRejection { status: Just 409, errorName: Just "invalid_idempotent_request" }) ->
+            isRetryable err `shouldEqual` false
+          other -> fail ("expected PermanentRejection 409, got: " <> show other)
 
     it "rejects locally invalid requests as PermanentRejection without calling the network" do
       hitRef <- liftEffect (Ref.new false)
