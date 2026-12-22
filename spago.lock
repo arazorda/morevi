@@ -250,20 +250,25 @@
             "effect",
             "either",
             "exceptions",
+            "foldable-traversable",
             "foreign",
             "maybe",
+            "morevi-core",
+            "morevi-shop",
             "npm",
             "nullable",
+            "ordered-collections",
             "prelude",
             "strings",
+            "tuples",
             "yoga-json"
           ]
         },
         "test": {
           "dependencies": [
-            "foldable-traversable",
             "node-process",
             "parallel",
+            "refs",
             "spec",
             "spec-node"
           ]

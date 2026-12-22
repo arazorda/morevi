@@ -7,6 +7,7 @@ module Turso
   , Write
   , class IsValue
   , execute
+  , executeReturning
   , module Turso.Violation
   , query
   , read
@@ -88,6 +89,11 @@ query sql values = statement sql values \{ rows } -> decoded sql (JSON.read (uns
 -- | Any other statement. Says how many rows it touched.
 execute :: String -> Array Value -> Batch Write Int
 execute sql values = statement sql values (Right <<< _.rowsAffected)
+
+-- | A write statement with `RETURNING` (e.g. `UPDATE ... RETURNING *` or `INSERT ... RETURNING *`).
+-- | Typed as `Write` so it cannot be passed to `read`, while decoding the returned rows.
+executeReturning :: forall row. ReadForeign row => String -> Array Value -> Batch Write (Array row)
+executeReturning sql values = statement sql values \{ rows } -> decoded sql (JSON.read (unsafeToForeign rows))
 
 statement :: forall access a. String -> Array Value -> (Result -> Either String a) -> Batch access a
 statement sql values result = Batch

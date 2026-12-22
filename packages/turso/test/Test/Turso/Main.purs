@@ -16,6 +16,7 @@ import Test.Spec (Spec, before_, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
+import Test.Turso.Shop as Shop
 import Turso (Batch, Database, Violation(..), Write, execute, query, read, toValue, violation, write)
 
 main :: Effect Unit
@@ -78,6 +79,8 @@ spec db = do
     it "throw if there is no answer" do
       wrong <- try (write db { url = "http://127.0.0.1:1" } (execute "SELECT 1" []))
       void wrong `shouldSatisfy` isLeft
+
+  Shop.spec db
 
 items :: forall access. Batch access (Array { id :: Int, stock :: Int })
 items = query "SELECT id, stock FROM test_item ORDER BY id" []
