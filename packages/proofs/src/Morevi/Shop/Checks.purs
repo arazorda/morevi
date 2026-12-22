@@ -20,6 +20,7 @@ module Morevi.Shop.Checks
   , lostAnswerRetryAfterStateChange
   , paidOrderGetsEmailDespiteCrash
   , refundPaidOnceAndRestockRule
+  , unreliableWebhookAndCronFallback
   , whoPaysGetsRecordOrRefund
   ) where
 
@@ -85,7 +86,7 @@ import Morevi.Shop.World
   )
 import Morevi.Time as Time
 import Proof.Concurrent (EveryOrder, always, everyOrder, untilQuiet)
-import Proof.Network (crash, newProcess, start)
+import Proof.Network (crash, newProcess, requestUnreliably, start)
 import Proof.Turso (rows)
 
 recordPrice :: Money
@@ -903,3 +904,40 @@ checkoutRejectsPriceChangeAndMissingProduct = everyOrder do
           && Array.null ords
           && c == { stock: 1, reserved: 0, sold: 0 }
       )
+
+-- | 21. Unreliable webhook delivery (dropped, once, or duplicated) to a server that may
+-- |     crash: with 1-minute cron fallback, every paid order becomes `Paid` once, enqueues
+-- |     one confirmation email, delivers it, and conserves stock.
+unreliableWebhookAndCronFallback :: EveryOrder
+unreliableWebhookAndCronFallback = everyOrder do
+  world <- newWorld (defaultWorldConfig [ recordProduct 1 ])
+  always "stock conserved under unreliable webhook delivery" do
+    c <- inventoryCount world "lp-1"
+    pure (c.stock >= 0 && c.stock + c.reserved + c.sold == 1)
+  let services = servicesOf world
+  res <- checkoutWithRetries services 1 (buyReq "browser-a" "a@example.com")
+  case res of
+    Right (RedirectToBank { order }) -> case order.bankOrderId of
+      Just bankId -> do
+        setBankOrderStatus world bankId (ReceiptPaid paidReport)
+        webhookServer <- newProcess "webhook-server"
+        _ <- forkAff (void (attempt (requestUnreliably webhookServer "bank-callback" (void (reconcileByBankOrderId services bankId)))))
+        crash webhookServer
+        _ <- reconcilePendingOrders services
+        advanceClock world Time.outboxClaimLease
+        _ <- flushOutbox services
+        untilQuiet
+        liftEffect do
+          ords <- rows world.orders
+          outs <- rows world.outbox
+          mailSt <- Ref.read world.mail
+          c <- inventoryCount world "lp-1"
+          pure
+            ( Array.any (\o -> o.id == order.id && o.state == Paid) ords
+                && Array.length outs == 1
+                && Array.any (\e -> e.orderId == order.id && e.entry.state == OutboxSent) outs
+                && Array.any (\e -> e.orderId == order.id && e.kind == OrderConfirmedEmail) mailSt.sentOrderEmails
+                && c == { stock: 0, reserved: 0, sold: 1 }
+            )
+      Nothing -> pure false
+    _ -> pure false

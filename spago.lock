@@ -2120,9 +2120,11 @@
       "path": ".tools/purescript-prove/packages/prove-network",
       "dependencies": [
         "aff",
+        "arrays",
         "effect",
         "either",
         "exceptions",
+        "maybe",
         "prelude",
         "prove-aff",
         "refs"

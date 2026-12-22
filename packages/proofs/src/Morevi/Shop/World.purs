@@ -106,6 +106,7 @@ import Proof.Turso
   , uniqueMaybe
   , update
   , updateFrom
+  , updateReturning
   )
 
 -- | Order line row storing both customer-seen `unitPrice` and DB-read `currentPrice` so a
@@ -703,11 +704,10 @@ databaseService world db =
         in { order, transitioned: updated > 0 }
 
   , claimDueOutbox: \now ->
-      mustBatch db "claimDueOutbox" ado
-        due <- select (Array.filter (\e -> canClaimOutbox now e.entry) <$> from world.outbox)
-        _ <- update world.outbox (\e -> canClaimOutbox now e.entry) \e ->
-          e { entry = fromMaybe e.entry (claimOutbox now e.entry) }
-        in map (\e -> e { entry = fromMaybe e.entry (claimOutbox now e.entry) }) due
+      mustBatch db "claimDueOutbox"
+        ( updateReturning world.outbox (\e -> canClaimOutbox now e.entry) \e ->
+            e { entry = fromMaybe e.entry (claimOutbox now e.entry) }
+        )
 
   , markOutboxSent: \outboxId ->
       mustBatch db ("markOutboxSent " <> outboxId) ado
@@ -727,11 +727,10 @@ databaseService world db =
         in { alertLatched: latchedCount > 0 }
 
   , claimDueAlerts: \now ->
-      mustBatch db "claimDueAlerts" ado
-        due <- select (Array.filter (canClaimAlert now) <$> from world.alerts)
-        _ <- update world.alerts (canClaimAlert now) \a ->
-          a { sendState = AlertClaimed { claimedUntil: Time.outboxLeaseUntil now } }
-        in map (\a -> a { sendState = AlertClaimed { claimedUntil: Time.outboxLeaseUntil now } }) due
+      mustBatch db "claimDueAlerts"
+        ( updateReturning world.alerts (canClaimAlert now) \a ->
+            a { sendState = AlertClaimed { claimedUntil: Time.outboxLeaseUntil now } }
+        )
 
   , markAlertSent: \{ orderId, kind } ->
       mustBatch db ("markAlertSent " <> orderId) ado

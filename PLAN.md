@@ -241,8 +241,9 @@ What follows from it:
 
 ## purescript-prove
 
-Morevi uses commit `64ecb61`, which has the two things we needed plus subsequent Lean, concurrent,
-Turso-model and state-machine fixes:
+Morevi uses commit `2b7d5a1`, which has the two things we needed plus subsequent Lean (`claim`,
+per-theorem caching), concurrent (Source-DPOR, `requestUnreliably`, `partition`), Turso-model
+(`RETURNING`, `upsert`, FK delete actions, `outside`), and state-machine fixes:
 
 1. **A model of Turso**, `prove-turso`: batches that happen completely or not at all, compared with
    `sqld` in its tests.
@@ -275,7 +276,7 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 | | A test of a build for Vercel | Our skeleton shows it | Optional |
 | Compiler fork | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
 | | `purs graph` accepts `--npm-worker` | `scripts/bin/purs` leaves it out | Optional |
-| `purescript-prove` | Updated to `64ecb61`. `uniqueMaybe` can express one unpaid order per browser | | |
+| `purescript-prove` | Updated to `2b7d5a1`. `uniqueMaybe` and `updateReturning` model our Turso batches | | |
 | `react-basic-dom` fork | Nothing found, but so far we only built with it | | |
 | `purs-backend-es`, not ours | Copy the JavaScript that the fork generates | `scripts/build` copies it | Optional |
 | `purs-tidy`, not ours | Read npm imports | Those files aren't formatted | Optional |
