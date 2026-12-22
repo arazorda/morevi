@@ -9,14 +9,25 @@ module Server.Cache
 
 import Prelude
 
-import Data.Array (null)
+import Data.Array (drop, null, take)
+import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
+import Effect.Aff (Aff, message, try)
 import Effect.Aff.Class (liftAff)
 import Fetch (Method(..), fetch)
 import JSURI (encodeURIComponent)
 import TanStack.Start (ServerM, getServerEnv, setResponseHeader)
 import Yoga.JSON as JSON
+
+-- | Vercel's `/v1/edge-cache/invalidate-by-tags` accepts at most 16 tags per request.
+maxTagsPerBatch :: Int
+maxTagsPerBatch = 16
+
+chunkTags :: Array String -> Array (Array String)
+chunkTags remaining
+  | null remaining = []
+  | otherwise = [ take maxTagsPerBatch remaining ] <> chunkTags (drop maxTagsPerBatch remaining)
 
 type PublicCacheSpec =
   { cdnMaxAge :: Int
@@ -53,7 +64,8 @@ setNotFoundCacheHeaders = setPublicCacheHeaders
   , tags: [ "catalogue" ]
   }
 
--- | Invalidate Vercel CDN cache entries via `/v1/edge-cache/invalidate-by-tags`.
+-- | Invalidate Vercel CDN cache entries via `/v1/edge-cache/invalidate-by-tags`,
+-- | chunking past Vercel's 16-tag-per-request limit and catching network failures.
 -- | Reads `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, optional `VERCEL_TEAM_ID`,
 -- | optional `VERCEL_CACHE_TARGET` (defaults to `"production"`), and optional
 -- | `VERCEL_API_BASE_URL` (defaults to `"https://api.vercel.com"` for testing).
@@ -82,23 +94,7 @@ invalidateCacheTags tags
             url = baseUrl <> "/v1/edge-cache/invalidate-by-tags?projectIdOrName="
               <> enc projectId
               <> teamQuery
-            body = JSON.writeJSON { tags, target }
-          response <- liftAff $ fetch url
-            { method: POST
-            , headers:
-                { "Authorization": "Bearer " <> token
-                , "Content-Type": "application/json"
-                }
-            , body
-            }
-          text <- liftAff response.text
-          pure
-            { ok: response.status >= 200 && response.status < 300
-            , status: response.status
-            , tags
-            , skipped: false
-            , detail: if text == "" then "ok" else text
-            }
+          liftAff (sendBatches url token target tags (chunkTags tags))
         _, _ -> pure
           { ok: false
           , status: 0
@@ -106,3 +102,40 @@ invalidateCacheTags tags
           , skipped: true
           , detail: "VERCEL_API_TOKEN or VERCEL_PROJECT_ID is not set."
           }
+
+sendBatches :: String -> String -> String -> Array String -> Array (Array String) -> Aff InvalidationResult
+sendBatches url token target allTags = go { ok: true, status: 200, tags: allTags, skipped: false, detail: "ok" }
+  where
+  go acc remaining = case take 1 remaining of
+    [ batch ] -> do
+      let body = JSON.writeJSON { tags: batch, target }
+      attempted <- try do
+        response <- fetch url
+          { method: POST
+          , headers:
+              { "Authorization": "Bearer " <> token
+              , "Content-Type": "application/json"
+              }
+          , body
+          }
+        text <- response.text
+        pure { status: response.status, text }
+      case attempted of
+        Left err ->
+          pure
+            { ok: false
+            , status: 0
+            , tags: allTags
+            , skipped: false
+            , detail: message err
+            }
+        Right { status, text } ->
+          let
+            ok = status >= 200 && status < 300
+            detail = if text == "" then "ok" else text
+          in
+            if ok then
+              go { ok: true, status, tags: allTags, skipped: false, detail } (drop 1 remaining)
+            else
+              pure { ok: false, status, tags: allTags, skipped: false, detail }
+    _ -> pure acc

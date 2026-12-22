@@ -2,9 +2,9 @@ module Routes.Index (route) where
 
 import Prelude
 
+import Catalogue.Types (RecordSummary)
 import Data.Array (null)
 import Data.Either (Either(..))
-import Data.Int (rem)
 import Data.Maybe (Maybe(..))
 import Effect (Effect)
 import Effect.Aff (throwError)
@@ -12,10 +12,10 @@ import Effect.Exception (error)
 import Functions.Catalogue (getCatalogue)
 import Generated.Routes as Routes
 import I18n (copy, getSiteOrigin, locales)
+import Morevi.Money (Money(..), formatGel)
 import React.Basic.DOM as R
 import React.Basic.Hooks (ReactComponent, reactComponent)
 import React.Basic.Hooks as React
-import Server.Database (RecordSummary)
 import TanStack.Router
   ( CompiledRouteSpec
   , RouteApi
@@ -32,14 +32,8 @@ import TanStack.Router
   )
 import TanStack.Start (callServerFn, serverFnToRouteOutcome)
 
-formatGel :: Int -> String -> String
-formatGel tetri currency =
-  let
-    lari = tetri / 100
-    cents = tetri `rem` 100
-    centsStr = if cents < 10 then "0" <> show cents else show cents
-  in
-    show lari <> "." <> centsStr <> " " <> currency
+formatPrice :: Int -> String -> String
+formatPrice tetri currency = formatGel (Money tetri) <> " " <> currency
 
 mkIndexPage :: RouteApi "/" () Unit () (Array RecordSummary) -> Effect (ReactComponent {})
 mkIndexPage api = reactComponent "CataloguePage" \_ -> React.do
@@ -67,7 +61,7 @@ mkIndexPage api = reactComponent "CataloguePage" \_ -> React.do
                                     [ R.text (rec.artist <> " — " <> rec.title) ]
                                 , R.div { className: "muted", children: [ R.text (text.labelPrefix <> rec.label) ] }
                                 ]
-                            , R.span { className: "price", children: [ R.text (formatGel rec.priceTetri text.currency) ] }
+                            , R.span { className: "price", children: [ R.text (formatPrice rec.priceTetri text.currency) ] }
                             ]
                         }
                   }

@@ -33,25 +33,27 @@ apiRoute = defineApiRoute Routes.apiWebhook defaultApiRoute
         Just secret | secret /= "" -> do
           let mSig = apiRequestHeader "x-webhook-signature" request
           expected <- liftAff (hmacSha256Hex secret rawBytes)
-          case mSig of
-            Just provided | constantTimeEquals expected provided ->
-              pure
-                $ withResponseHeader "cache-control" "no-store"
-                $ jsonResponse StatusAccepted
-                    { ok: true
-                    , byteLength: len
-                    , sha256: digestHex
-                    , signatureVerified: true
-                    }
-            _ ->
-              pure
-                $ withResponseHeader "cache-control" "no-store"
-                $ jsonResponse StatusUnauthorized
-                    { ok: false
-                    , byteLength: len
-                    , sha256: digestHex
-                    , signatureVerified: false
-                    }
+          verified <- case mSig of
+            Just provided -> liftAff (constantTimeEquals expected provided)
+            Nothing -> pure false
+          if verified then
+            pure
+              $ withResponseHeader "cache-control" "no-store"
+              $ jsonResponse StatusAccepted
+                  { ok: true
+                  , byteLength: len
+                  , sha256: digestHex
+                  , signatureVerified: true
+                  }
+          else
+            pure
+              $ withResponseHeader "cache-control" "no-store"
+              $ jsonResponse StatusUnauthorized
+                  { ok: false
+                  , byteLength: len
+                  , sha256: digestHex
+                  , signatureVerified: false
+                  }
         _ ->
           pure
             $ withResponseHeader "cache-control" "no-store"

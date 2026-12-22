@@ -37,12 +37,6 @@ derive newtype instance Eq Money
 derive newtype instance Ord Money
 derive newtype instance Show Money
 
-instance Semigroup Money where
-  append (Money a) (Money b) = Money (a + b)
-
-instance Monoid Money where
-  mempty = free
-
 free :: Money
 free = Money 0
 

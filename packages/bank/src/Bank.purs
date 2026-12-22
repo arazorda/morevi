@@ -9,6 +9,7 @@ module Bank
   , newClientWithClock
   , refund
   , verifyCallback
+  , verifyCallbackBytes
   ) where
 
 import Prelude
@@ -52,6 +53,7 @@ import Bank.Types
   , validateBase64
   , validateCreateOrderRequest
   )
+import Data.ArrayBuffer.Types (Uint8Array)
 import Data.DateTime.Instant (unInstant)
 import Data.Either (Either(..))
 import Data.Int (toNumber)
@@ -198,8 +200,25 @@ refund client@(BankClient { config }) req
           | status >= 200 && status < 300 -> decodeRefundResponse status body
           | otherwise -> Left (classifyRefundStatus status body)
 
--- | Verifies BOG's `Callback-Signature` (`SHA256withRSA`, Base64) over the raw request body
--- | BEFORE decoding the callback JSON payload.
+-- | Verifies BOG's `Callback-Signature` (`SHA256withRSA`, Base64) directly over the exact raw wire
+-- | bytes BEFORE decoding UTF-8 and JSON. Prefer this in HTTP webhook handlers.
+verifyCallbackBytes
+  :: { publicKeyPem :: String
+     , signature :: Maybe String
+     , rawBody :: Uint8Array
+     }
+  -> Aff (Either CallbackError CallbackPayload)
+verifyCallbackBytes { publicKeyPem, signature, rawBody } = case signature of
+  Nothing -> pure (Left MissingSignature)
+  Just signatureBase64 -> do
+    verified <- Server.verifyRsaSha256Bytes { publicKeyPem, signatureBase64, rawBody }
+    pure case verified of
+      Left err -> Left err
+      Right _ -> case decodeCallbackPayload (Server.decodeUtf8Bytes rawBody) of
+        Left err -> Left (InvalidPayload err)
+        Right payload -> Right payload
+
+-- | Convenience wrapper for `verifyCallbackBytes` when the raw body is already a UTF-8 `String`.
 verifyCallback
   :: { publicKeyPem :: String
      , signature :: Maybe String

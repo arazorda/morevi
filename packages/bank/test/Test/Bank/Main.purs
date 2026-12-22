@@ -23,6 +23,7 @@ import Bank
   , parseLari
   , refund
   , verifyCallback
+  , verifyCallbackBytes
   )
 import Control.Parallel (parTraverse)
 import Crypto.Subtle.Constants.RSA as RSA
@@ -32,6 +33,8 @@ import Crypto.Subtle.Key.Types (CryptoKeyPair(..))
 import Crypto.Subtle.Key.Types as KeyTypes
 import Crypto.Subtle.Sign as SubtleSign
 import Data.Array (length, snoc, (..))
+import Data.ArrayBuffer.Typed as Typed
+import Data.ArrayBuffer.Types (Uint8Array)
 import Data.Either (Either(..), isLeft)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
@@ -45,7 +48,7 @@ import Effect.Exception (error)
 import Effect.Ref as Ref
 import Foreign.Object (Object)
 import Foreign.Object as Object
-import Node.Buffer.Immutable (fromArrayBuffer, fromString, toArrayBuffer, toString)
+import Node.Buffer.Immutable (fromArrayBuffer, fromString, size, toArrayBuffer, toString)
 import Node.Encoding (Encoding(..))
 import Node.EventEmitter (on_, once_)
 import Node.HTTP as HTTP
@@ -677,6 +680,21 @@ spec = do
       case invalidPayload of
         Left (InvalidPayload _) -> pure unit
         other -> fail ("expected InvalidPayload, got: " <> show other)
+
+      -- 9. Exact raw-byte verification via verifyCallbackBytes (including non-zero byteOffset slice)
+      let
+        prefix = "GARBAGE"
+        suffix = "TRAILING"
+        paddedAb = toArrayBuffer (fromString (prefix <> rawBody <> suffix) UTF8)
+        rawByteLen = size (fromString rawBody UTF8)
+        prefixByteLen = size (fromString prefix UTF8)
+      slicedBytes :: Uint8Array <- liftEffect (Typed.part paddedAb prefixByteLen rawByteLen)
+      validBytes <- verifyCallbackBytes { publicKeyPem: pem1, signature: Just sigB64, rawBody: slicedBytes }
+      (map _.orderId validBytes) `shouldEqual` Right "bog-cb-1"
+
+      wrongSlice :: Uint8Array <- liftEffect (Typed.part paddedAb 0 rawByteLen)
+      badBytes <- verifyCallbackBytes { publicKeyPem: pem1, signature: Just sigB64, rawBody: wrongSlice }
+      badBytes `shouldEqual` Left InvalidSignature
 
 exportPublicKeyPem :: KeyTypes.CryptoKey -> Aff String
 exportPublicKeyPem pubKey = do

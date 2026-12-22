@@ -33,8 +33,9 @@ apiRoute = defineApiRoute Routes.apiTursoCheck defaultApiRoute
   , post = Just \{ request } -> do
       mSecret <- getServerEnv "CRON_SECRET"
       case mSecret of
-        Just secret | secret /= "" ->
-          if not (verifyBearerSecret secret (apiRequestHeader "authorization" request)) then
+        Just secret | secret /= "" -> do
+          authorized <- liftAff (verifyBearerSecret secret (apiRequestHeader "authorization" request))
+          if not authorized then
             pure
               $ withResponseHeader "cache-control" "no-store"
               $ jsonResponse StatusUnauthorized { ok: false, error: "Unauthorized" }

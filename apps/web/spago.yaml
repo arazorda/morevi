@@ -15,6 +15,7 @@ package:
     - integers
     - js-uri
     - maybe
+    - morevi-core
     - node-buffer
     - npm
     - prelude

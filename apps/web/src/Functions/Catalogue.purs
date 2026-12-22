@@ -10,10 +10,11 @@ module Functions.Catalogue
 
 import Prelude
 
+import Catalogue.Types (RecordDetail, RecordSummary)
 import Data.Maybe (Maybe(..))
 import Effect.Aff.Class (liftAff)
 import Server.Cache (setNotFoundCacheHeaders, setPublicCacheHeaders)
-import Server.Database (RecordDetail, RecordSummary, findRecordBySlug, getDatabase, listRecords)
+import Server.Database (findRecordBySlug, getDatabase, listRecords)
 import TanStack.Router (safeFromWire)
 import TanStack.Start (GET(..), ServerFn, createServerFn, throwServerNotFound)
 

@@ -2,8 +2,8 @@ module Routes.Records.ParamSlug (route) where
 
 import Prelude
 
+import Catalogue.Types (RecordDetail)
 import Data.Either (Either(..))
-import Data.Int (rem)
 import Data.Maybe (Maybe(..))
 import Effect (Effect)
 import Effect.Aff (throwError)
@@ -11,10 +11,10 @@ import Effect.Exception (error)
 import Functions.Catalogue (getRecord)
 import Generated.Routes as Routes
 import I18n (Locale(..), copy, getSiteOrigin, locales)
+import Morevi.Money (Money(..), formatGel)
 import React.Basic.DOM as R
 import React.Basic.Hooks (ReactComponent, reactComponent)
 import React.Basic.Hooks as React
-import Server.Database (RecordDetail)
 import TanStack.Router
   ( CompiledRouteSpec
   , RouteApi
@@ -32,14 +32,8 @@ import TanStack.Router
   )
 import TanStack.Start (callServerFn, serverFnToRouteOutcome)
 
-formatGel :: Int -> String -> String
-formatGel tetri currency =
-  let
-    lari = tetri / 100
-    cents = tetri `rem` 100
-    centsStr = if cents < 10 then "0" <> show cents else show cents
-  in
-    show lari <> "." <> centsStr <> " " <> currency
+formatPrice :: Int -> String -> String
+formatPrice tetri currency = formatGel (Money tetri) <> " " <> currency
 
 mkRecordPage :: RouteApi "/records/$slug" (slug :: String) Unit () RecordDetail -> Effect (ReactComponent {})
 mkRecordPage api = reactComponent "RecordDetailPage" \_ -> React.do
@@ -59,7 +53,7 @@ mkRecordPage api = reactComponent "RecordDetailPage" \_ -> React.do
         [ R.h1_ [ R.text (rec.artist <> " — " <> rec.title) ]
         , R.p { className: "muted", children: [ R.text (text.labelPrefix <> rec.label) ] }
         , R.p_ [ R.text description ]
-        , R.p { className: "price", children: [ R.text (text.pricePrefix <> formatGel rec.priceTetri text.currency) ] }
+        , R.p { className: "price", children: [ R.text (text.pricePrefix <> formatPrice rec.priceTetri text.currency) ] }
         , R.p { className: "muted", children: [ R.text stockText ] }
         , R.p_ [ linkWith Routes.index {} { className: "record-link" } [ R.text text.backToCatalogue ] ]
         ]

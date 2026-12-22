@@ -5,7 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Maybe (Maybe(..))
 import Morevi.Money (Money)
-import Morevi.Order (AlertKind(..), AlertLatch, BankOrderStatus(..), BankPaymentDetails, OrderAction(..), OrderState(..), OutboxEntry, OutboxState(..), PaymentReport, RefundReason(..), RefundState(..), StockEffect(..), UnpaidStage(..), applyActions, canClaimOutbox, gelCurrency, hasBeenPaid, isAlertLatched, isInRefund, isUnpaid, latchAlert, outboxMaxAttempts, recordOutboxFailure, refundShouldRestock, transition)
+import Morevi.Order (AlertKind(..), AlertLatch, BankOrderStatus(..), BankPaymentDetails, OrderAction(..), OrderEmailKind(..), OrderState(..), OutboxEntry, OutboxState(..), PaymentReport, RefundReason(..), RefundState(..), StockEffect(..), UnpaidStage(..), applyActions, canClaimOutbox, gelCurrency, hasBeenPaid, isAlertLatched, isInRefund, isUnpaid, latchAlert, outboxMaxAttempts, recordOutboxFailure, refundShouldRestock, transition)
 import Morevi.Time (Timestamp)
 import Proof (Theorem, by, holds, qed, theorem, (===), (==>))
 
@@ -67,9 +67,11 @@ refundStaysInRefund total state action =
         RefundWanted -> qed
         _ -> qed
       OrderRefund r, RefundConfirmed -> case r.state of
+        RefundWanted -> qed
         RefundRequested -> qed
         _ -> qed
       OrderRefund r, RefundWasRefused -> case r.state of
+        RefundWanted -> qed
         RefundRequested -> qed
         _ -> qed
       OrderRefund _, _ -> qed
@@ -135,6 +137,23 @@ refundRefusedIsTerminal total reason action =
     )
     case action of
       _ -> qed
+
+-- | A refund can be refused synchronously or confirmed after a crash while still in `RefundWanted`.
+refundWantedCanBeConfirmed :: Money -> RefundReason -> Theorem
+refundWantedCanBeConfirmed total reason =
+  theorem
+    ( transition total (OrderRefund { reason, state: RefundWanted }) RefundConfirmed
+        === { state: OrderRefund { reason, state: RefundDone }, stock: NoStockChange, email: Just OrderRefundedEmail, alert: Nothing }
+    )
+    qed
+
+refundWantedCanBeRefused :: Money -> RefundReason -> Theorem
+refundWantedCanBeRefused total reason =
+  theorem
+    ( transition total (OrderRefund { reason, state: RefundWanted }) RefundWasRefused
+        === { state: OrderRefund { reason, state: RefundRefused }, stock: NoStockChange, email: Nothing, alert: Just RefundRefusedAlert }
+    )
+    qed
 
 -- | Late-payment out-of-stock refunds never add stock.
 latePaymentRefundNeverRestocks :: Theorem

@@ -426,6 +426,12 @@ transition expectedTotal state action = case state, action of
     _ -> unchanged state
 
   OrderRefund refund, RefundConfirmed -> case refund.state of
+    RefundWanted ->
+      { state: OrderRefund (refund { state = RefundDone })
+      , stock: NoStockChange
+      , email: Just OrderRefundedEmail
+      , alert: Nothing
+      }
     RefundRequested ->
       { state: OrderRefund (refund { state = RefundDone })
       , stock: NoStockChange
@@ -435,6 +441,12 @@ transition expectedTotal state action = case state, action of
     _ -> unchanged state
 
   OrderRefund refund, RefundWasRefused -> case refund.state of
+    RefundWanted ->
+      { state: OrderRefund (refund { state = RefundRefused })
+      , stock: NoStockChange
+      , email: Nothing
+      , alert: Just RefundRefusedAlert
+      }
     RefundRequested ->
       { state: OrderRefund (refund { state = RefundRefused })
       , stock: NoStockChange

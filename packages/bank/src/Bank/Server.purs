@@ -2,11 +2,13 @@
 -- | Keeping server I/O in `*.Server` ensures the Vite plugin never bundles it into browser files.
 module Bank.Server
   ( HttpOutcome(..)
+  , decodeUtf8Bytes
   , getReceipt
   , postOrder
   , postRefund
   , requestToken
   , verifyRsaSha256
+  , verifyRsaSha256Bytes
   ) where
 
 import Prelude
@@ -18,6 +20,9 @@ import Crypto.Subtle.Hash as Hash
 import Crypto.Subtle.Key.Import as KeyImport
 import Crypto.Subtle.Key.Types as KeyTypes
 import Crypto.Subtle.Sign as SubtleSign
+import Data.ArrayBuffer.ArrayBuffer (slice)
+import Data.ArrayBuffer.Typed (buffer, byteLength, byteOffset)
+import Data.ArrayBuffer.Types (ArrayBuffer, Uint8Array)
 import Data.Either (Either(..))
 import Data.HTTP.Method (Method(..))
 import Data.Int (toNumber)
@@ -29,7 +34,7 @@ import Data.Time.Duration (Milliseconds(..))
 import Effect.Aff (Aff, delay, message, try)
 import Fetch (fetch)
 import JSURI (encodeURIComponent)
-import Node.Buffer.Immutable (fromString, toArrayBuffer, toString)
+import Node.Buffer.Immutable (fromArrayBuffer, fromString, toArrayBuffer, toString)
 import Node.Encoding (Encoding(..))
 
 data HttpOutcome
@@ -134,15 +139,52 @@ postRefund { apiBaseUrl, bearerToken, orderId, idempotencyKey, timeoutMs } =
       responseBody <- res.text
       pure { status: res.status, body: responseBody }
 
+-- | Extracts the exact backing `ArrayBuffer` slice of a `Uint8Array` (respecting offset/length).
+toExactArrayBuffer :: Uint8Array -> ArrayBuffer
+toExactArrayBuffer bytes =
+  let
+    off = byteOffset bytes
+    len = byteLength bytes
+  in
+    slice off (off + len) (buffer bytes)
+
+-- | Decodes exact raw wire bytes as UTF-8 text (called only after signature verification succeeds).
+decodeUtf8Bytes :: Uint8Array -> String
+decodeUtf8Bytes bytes = toString UTF8 (fromArrayBuffer (toExactArrayBuffer bytes))
+
 -- | Verifies a Base64-encoded `SHA256withRSA` (`RSASSA-PKCS1-v1_5` with `SHA-256`) signature over
--- | the exact UTF-8 bytes of `rawBody` using an X.509 SPKI PEM public key.
+-- | exact raw wire bytes using an X.509 SPKI PEM public key.
+verifyRsaSha256Bytes
+  :: { publicKeyPem :: String
+     , signatureBase64 :: String
+     , rawBody :: Uint8Array
+     }
+  -> Aff (Either CallbackError Unit)
+verifyRsaSha256Bytes { publicKeyPem, signatureBase64, rawBody } =
+  verifyRsaSha256Buffer { publicKeyPem, signatureBase64, bodyBuffer: toExactArrayBuffer rawBody }
+
+-- | Verifies a Base64-encoded `SHA256withRSA` (`RSASSA-PKCS1-v1_5` with `SHA-256`) signature over
+-- | the UTF-8 encoding of `rawBody` using an X.509 SPKI PEM public key.
 verifyRsaSha256
   :: { publicKeyPem :: String
      , signatureBase64 :: String
      , rawBody :: String
      }
   -> Aff (Either CallbackError Unit)
-verifyRsaSha256 { publicKeyPem, signatureBase64, rawBody }
+verifyRsaSha256 { publicKeyPem, signatureBase64, rawBody } =
+  verifyRsaSha256Buffer
+    { publicKeyPem
+    , signatureBase64
+    , bodyBuffer: toArrayBuffer (fromString rawBody UTF8)
+    }
+
+verifyRsaSha256Buffer
+  :: { publicKeyPem :: String
+     , signatureBase64 :: String
+     , bodyBuffer :: ArrayBuffer
+     }
+  -> Aff (Either CallbackError Unit)
+verifyRsaSha256Buffer { publicKeyPem, signatureBase64, bodyBuffer }
   | String.length (trim signatureBase64) == 0 = pure (Left MissingSignature)
   | otherwise = case validateBase64 signatureBase64 of
       Left err -> pure (Left (MalformedSignature err))
@@ -160,9 +202,7 @@ verifyRsaSha256 { publicKeyPem, signatureBase64, rawBody }
           case imported of
             Left err -> pure (Left (InvalidPublicKey (message err)))
             Right publicKey -> do
-              let
-                sigBuffer = toArrayBuffer (fromString cleanSig Base64)
-                bodyBuffer = toArrayBuffer (fromString rawBody UTF8)
+              let sigBuffer = toArrayBuffer (fromString cleanSig Base64)
               verified <- try (SubtleSign.verify SubtleSign.rsaPKCS1 publicKey sigBuffer bodyBuffer)
               pure case verified of
                 Right true -> Right unit

@@ -51,7 +51,8 @@ handleCron { request } = do
             }
     Just secret -> do
       let authHeader = apiRequestHeader "authorization" request
-      if not (verifyBearerSecret secret authHeader) then
+      authorized <- liftAff (verifyBearerSecret secret authHeader)
+      if not authorized then
         pure
           $ withResponseHeader "cache-control" "no-store"
           $ jsonResponse StatusUnauthorized

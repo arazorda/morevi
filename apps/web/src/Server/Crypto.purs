@@ -57,19 +57,30 @@ hmacSha256Hex secret bytes = do
   sig <- Sign.sign Sign.hmac key (toExactArrayBuffer bytes)
   arrayBufferToHex sig
 
--- | Constant-time equality over UTF-16 code units (for bearer tokens and hex HMACs).
-constantTimeEquals :: String -> String -> Boolean
-constantTimeEquals a b =
+-- | SHA-256 hex digest of a UTF-8 string.
+sha256StringHex :: String -> Aff String
+sha256StringHex str = do
+  buf <- liftEffect do
+    b <- Buffer.fromString str UTF8
+    Buffer.toArrayBuffer b
+  hashed <- digest sha256 buf
+  arrayBufferToHex hashed
+
+-- | Constant-time equality via fixed-length SHA-256 digest comparison (leaks neither length
+-- | nor prefix timing when comparing secrets or hex signatures).
+constantTimeEquals :: String -> String -> Aff Boolean
+constantTimeEquals a b = do
+  ha <- sha256StringHex a
+  hb <- sha256StringHex b
   let
-    ca = map toCharCode (toCharArray a)
-    cb = map toCharCode (toCharArray b)
+    ca = map toCharCode (toCharArray ha)
+    cb = map toCharCode (toCharArray hb)
     sameLen = length ca == length cb
     diff = foldl (.|.) 0 (zipWith xor ca cb)
-  in
-    sameLen && diff == 0
+  pure (sameLen && diff == 0)
 
 -- | Verify `Authorization: Bearer <secret>` in constant time.
-verifyBearerSecret :: String -> Maybe String -> Boolean
+verifyBearerSecret :: String -> Maybe String -> Aff Boolean
 verifyBearerSecret expected mHeader = case mHeader >>= stripPrefix (Pattern "Bearer ") of
   Just provided -> constantTimeEquals expected provided
-  Nothing -> false
+  Nothing -> pure false

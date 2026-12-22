@@ -12,15 +12,6 @@ import Morevi.Money as Money
 import Morevi.Money.Internal (charDigit, digitChar, formatNatChars, parseNat, parseNatFrom, parseTetriChars)
 import Proof (Theorem, by, holds, qed, theorem, (===), (==>))
 
-freeAddsNothing :: Money -> Theorem
-freeAddsNothing money = theorem (money <> free === money) case money of
-  Money _ -> qed
-
--- | It doesn't matter in which order the lines of an order are added up.
-anyOrder :: Money -> Money -> Theorem
-anyOrder a b = theorem (a <> b === b <> a) case a, b of
-  Money _, Money _ -> qed
-
 addMaybe :: Maybe Money -> Maybe Money -> Maybe Money
 addMaybe ma mb = case ma, mb of
   Just a, Just b -> Money.add a b

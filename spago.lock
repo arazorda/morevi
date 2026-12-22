@@ -6,6 +6,8 @@
         "core": {
           "dependencies": [
             "aff",
+            "arraybuffer",
+            "arraybuffer-types",
             "arrays",
             "avar",
             "bifunctors",
@@ -95,6 +97,7 @@
             "integers",
             "js-uri",
             "maybe",
+            "morevi-core",
             "node-buffer",
             "npm",
             "prelude",

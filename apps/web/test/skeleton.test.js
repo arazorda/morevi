@@ -432,6 +432,40 @@ describe("Phase 0b raw-body webhook, cron + waitUntil + tag invalidation, and sh
         },
       });
 
+      // Verify >16 tags are chunked into batches of <=16 per Vercel's bulk invalidation limit
+      mockApi.received.length = 0;
+      const manyTags = Array.from({ length: 18 }, (_, i) => `tag-${i + 1}`);
+      const chunkRes = await serverHandler.fetch(
+        new Request(
+          `http://localhost:3000/api/cron?inspect=1&invalidate=${manyTags.join(",")}`,
+          {
+            method: "GET",
+            headers: { authorization: "Bearer test-cron-secret-phase0b" },
+          }
+        )
+      );
+      expect(chunkRes.status).toBe(200);
+      const chunkBody = await chunkRes.json();
+      expect(chunkBody.invalidation.ok).toBe(true);
+      expect(chunkBody.invalidation.tags).toHaveLength(18);
+      expect(mockApi.received).toHaveLength(2);
+      expect(mockApi.received[0].body.tags).toHaveLength(16);
+      expect(mockApi.received[1].body.tags).toHaveLength(2);
+
+      // Verify network errors from Vercel invalidation API return { ok: false } instead of throwing 500
+      process.env.VERCEL_API_BASE_URL = "http://127.0.0.1:1";
+      const netErrRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/cron?inspect=1&invalidate=catalogue", {
+          method: "GET",
+          headers: { authorization: "Bearer test-cron-secret-phase0b" },
+        })
+      );
+      expect(netErrRes.status).toBe(200);
+      const netErrBody = await netErrRes.json();
+      expect(netErrBody.invalidation.ok).toBe(false);
+      expect(netErrBody.invalidation.status).toBe(0);
+      expect(netErrBody.invalidation.skipped).toBe(false);
+
       // Verify waitUntil captured the background Promise and persisted its work to Turso
       expect(waitUntilPromises).toHaveLength(1);
       await Promise.all(waitUntilPromises);

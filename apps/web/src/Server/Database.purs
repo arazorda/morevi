@@ -1,9 +1,7 @@
 -- | Server-only Turso queries and Phase 0b verification checks.
 -- | Because this module is under `Server.*`, the Vite plugin refuses to bundle it into the browser.
 module Server.Database
-  ( RecordSummary
-  , RecordDetail
-  , TursoVerification
+  ( TursoVerification
   , TursoReadStatus
   , CronRunRow
   , getDatabase
@@ -19,6 +17,7 @@ module Server.Database
 
 import Prelude
 
+import Catalogue.Types (RecordDetail, RecordSummary)
 import Data.Array (any, head, length)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe, fromMaybe)
@@ -27,26 +26,6 @@ import Effect.Aff (Aff, throwError)
 import Effect.Exception (error)
 import TanStack.Start (ServerM, getServerEnv, requireServerEnv)
 import Turso (Database, Violation(..), execute, query, read, toValue, write)
-
-type RecordSummary =
-  { slug :: String
-  , artist :: String
-  , title :: String
-  , label :: String
-  , priceTetri :: Int
-  , stock :: Int
-  }
-
-type RecordDetail =
-  { slug :: String
-  , artist :: String
-  , title :: String
-  , label :: String
-  , priceTetri :: Int
-  , stock :: Int
-  , descriptionKa :: String
-  , descriptionEn :: String
-  }
 
 type TursoVerification =
   { foreignKeysPragma :: Int

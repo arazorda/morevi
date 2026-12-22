@@ -3,6 +3,8 @@ package:
   description: Bank of Georgia E-Commerce Payments API client and callback verifier
   dependencies:
     - aff
+    - arraybuffer
+    - arraybuffer-types
     - arrays
     - avar
     - bifunctors
