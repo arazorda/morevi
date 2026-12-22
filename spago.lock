@@ -78,6 +78,40 @@
           "dependencies": []
         }
       },
+      "morevi-web": {
+        "path": "apps/web",
+        "core": {
+          "dependencies": [
+            "aff",
+            "aff-promise",
+            "arraybuffer",
+            "arraybuffer-types",
+            "arrays",
+            "effect",
+            "either",
+            "exceptions",
+            "fetch",
+            "foldable-traversable",
+            "integers",
+            "js-uri",
+            "maybe",
+            "node-buffer",
+            "npm",
+            "prelude",
+            "react-basic-dom",
+            "react-basic-hooks",
+            "strings",
+            "tanstack-router",
+            "tanstack-start",
+            "turso",
+            "yoga-json",
+            "yoga-subtlecrypto"
+          ]
+        },
+        "test": {
+          "dependencies": []
+        }
+      },
       "npm": {
         "path": "packages/npm",
         "core": {
@@ -824,6 +858,20 @@
       },
       "prove-turso": {
         "path": ".tools/purescript-prove/packages/prove-turso"
+      },
+      "react-basic-dom": {
+        "git": "https://github.com/arazorda/purescript-react-basic-dom.git",
+        "ref": "d2b190a4c50bf013790750830b5cccf3a0a0fa7f"
+      },
+      "tanstack-router": {
+        "git": "https://github.com/arazorda/purescript-react-tanstack-start.git",
+        "ref": "80ba93676497b414926b708c97fe5da08051b7ee",
+        "subdir": "packages/purescript-tanstack-router"
+      },
+      "tanstack-start": {
+        "git": "https://github.com/arazorda/purescript-react-tanstack-start.git",
+        "ref": "80ba93676497b414926b708c97fe5da08051b7ee",
+        "subdir": "packages/purescript-tanstack-start"
       }
     }
   },
@@ -915,6 +963,25 @@
         "tailrec"
       ]
     },
+    "arraybuffer": {
+      "type": "registry",
+      "version": "13.2.0",
+      "integrity": "sha256-WPYcYUR+RCUx+Mnccz1Irg1ryvA7pE6OqpkBlqpCqk0=",
+      "dependencies": [
+        "arraybuffer-types",
+        "arrays",
+        "effect",
+        "float32",
+        "functions",
+        "gen",
+        "maybe",
+        "nullable",
+        "prelude",
+        "tailrec",
+        "uint",
+        "unfoldable"
+      ]
+    },
     "arraybuffer-types": {
       "type": "registry",
       "version": "3.0.2",
@@ -980,6 +1047,15 @@
         "prelude",
         "tuples",
         "unfoldable"
+      ]
+    },
+    "console": {
+      "type": "registry",
+      "version": "6.1.1",
+      "integrity": "sha256-eaugMKE5E4/lqyt5eCWXOCWJr9UxB+X1F7EMFSm1Wdw=",
+      "dependencies": [
+        "effect",
+        "prelude"
       ]
     },
     "const": {
@@ -1139,6 +1215,16 @@
         "web-streams"
       ]
     },
+    "float32": {
+      "type": "registry",
+      "version": "2.0.0",
+      "integrity": "sha256-lO8pshPBj5ExM+/ZjZ8nXVltb37XGJdRP8vakl0LBTE=",
+      "dependencies": [
+        "gen",
+        "maybe",
+        "prelude"
+      ]
+    },
     "foldable-traversable": {
       "type": "registry",
       "version": "6.0.1",
@@ -1288,6 +1374,15 @@
       "dependencies": [
         "control",
         "invariant",
+        "newtype",
+        "prelude"
+      ]
+    },
+    "indexed-monad": {
+      "type": "registry",
+      "version": "3.0.1",
+      "integrity": "sha256-N9ppJHsZqJEBTsm4Xb9baI9RN0XGHANupYPqYSmgkOI=",
+      "dependencies": [
         "newtype",
         "prelude"
       ]
@@ -1857,6 +1952,76 @@
       "path": ".tools/purescript-prove/packages/prove",
       "dependencies": []
     },
+    "react-basic": {
+      "type": "registry",
+      "version": "17.0.0",
+      "integrity": "sha256-RZA6jqfbrFHLXYD1ARlnfHp2YkT9IjUTkUwsk7Rqn8s=",
+      "dependencies": [
+        "effect",
+        "prelude",
+        "record"
+      ]
+    },
+    "react-basic-dom": {
+      "type": "git",
+      "url": "https://github.com/arazorda/purescript-react-basic-dom.git",
+      "rev": "d2b190a4c50bf013790750830b5cccf3a0a0fa7f",
+      "dependencies": [
+        "aff",
+        "aff-promise",
+        "arrays",
+        "effect",
+        "exceptions",
+        "foldable-traversable",
+        "foreign-object",
+        "functions",
+        "maybe",
+        "nullable",
+        "prelude",
+        "react-basic",
+        "record",
+        "unsafe-coerce",
+        "web-dom",
+        "web-events",
+        "web-file",
+        "web-html",
+        "web-xhr"
+      ]
+    },
+    "react-basic-hooks": {
+      "type": "registry",
+      "version": "9.1.2",
+      "integrity": "sha256-2TufBNxXBcOE5lAxAyDf32dBAqAoDj/e8ExA7B4akaU=",
+      "dependencies": [
+        "aff",
+        "aff-promise",
+        "bifunctors",
+        "console",
+        "control",
+        "datetime",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "foreign-object",
+        "functions",
+        "indexed-monad",
+        "integers",
+        "maybe",
+        "newtype",
+        "now",
+        "nullable",
+        "ordered-collections",
+        "prelude",
+        "react-basic",
+        "refs",
+        "tuples",
+        "type-equality",
+        "unsafe-coerce",
+        "unsafe-reference",
+        "web-html"
+      ]
+    },
     "record": {
       "type": "registry",
       "version": "4.0.1",
@@ -2000,6 +2165,76 @@
         "refs"
       ]
     },
+    "tanstack-router": {
+      "type": "git",
+      "url": "https://github.com/arazorda/purescript-react-tanstack-start.git",
+      "rev": "80ba93676497b414926b708c97fe5da08051b7ee",
+      "subdir": "packages/purescript-tanstack-router",
+      "dependencies": [
+        "aff",
+        "aff-promise",
+        "arraybuffer-types",
+        "arrays",
+        "control",
+        "datetime",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "foreign",
+        "foreign-object",
+        "functions",
+        "integers",
+        "js-date",
+        "lazy",
+        "lists",
+        "maybe",
+        "nullable",
+        "ordered-collections",
+        "prelude",
+        "react-basic",
+        "react-basic-dom",
+        "react-basic-hooks",
+        "record",
+        "strings",
+        "transformers",
+        "tuples",
+        "unsafe-coerce"
+      ]
+    },
+    "tanstack-start": {
+      "type": "git",
+      "url": "https://github.com/arazorda/purescript-react-tanstack-start.git",
+      "rev": "80ba93676497b414926b708c97fe5da08051b7ee",
+      "subdir": "packages/purescript-tanstack-start",
+      "dependencies": [
+        "aff",
+        "aff-promise",
+        "arraybuffer-types",
+        "arrays",
+        "effect",
+        "either",
+        "exceptions",
+        "foreign",
+        "foreign-object",
+        "functions",
+        "js-date",
+        "maybe",
+        "nullable",
+        "prelude",
+        "react-basic",
+        "react-basic-dom",
+        "react-basic-hooks",
+        "refs",
+        "strings",
+        "tanstack-router",
+        "transformers",
+        "tuples",
+        "unsafe-coerce",
+        "web-file",
+        "web-xhr"
+      ]
+    },
     "transformers": {
       "type": "registry",
       "version": "6.1.1",
@@ -2047,6 +2282,18 @@
         "type-equality"
       ]
     },
+    "uint": {
+      "type": "registry",
+      "version": "7.0.0",
+      "integrity": "sha256-MCTYyDPFLoNLweSY1oEjKKo0xhqCGrAbiBQNdva1B3w=",
+      "dependencies": [
+        "enums",
+        "gen",
+        "maybe",
+        "numbers",
+        "prelude"
+      ]
+    },
     "unfoldable": {
       "type": "registry",
       "version": "6.0.1",
@@ -2065,6 +2312,14 @@
       "integrity": "sha256-EWQVn1FKBk8WggRQhs+5oYkj5r9BNmb2j1gDITxhH6o=",
       "dependencies": []
     },
+    "unsafe-reference": {
+      "type": "registry",
+      "version": "5.0.0",
+      "integrity": "sha256-ttSJTQUnK8AK2eGOsfRxLUJEDPL6pnmExjbiOqfwC6I=",
+      "dependencies": [
+        "prelude"
+      ]
+    },
     "variant": {
       "type": "registry",
       "version": "8.0.0",
@@ -2079,6 +2334,21 @@
         "prelude",
         "type-equality",
         "unsafe-coerce"
+      ]
+    },
+    "web-dom": {
+      "type": "registry",
+      "version": "6.0.0",
+      "integrity": "sha256-rVeqkxChkjqisDvOujy9BMEgGqJkwX3t6g21bXfiG5o=",
+      "dependencies": [
+        "effect",
+        "enums",
+        "maybe",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce",
+        "web-events"
       ]
     },
     "web-events": {
@@ -2120,6 +2390,41 @@
         "web-events"
       ]
     },
+    "web-html": {
+      "type": "registry",
+      "version": "4.1.1",
+      "integrity": "sha256-yOuZJGUxFrivHKpo/jKuKzFZaq6PPPE64ftSysXFssk=",
+      "dependencies": [
+        "effect",
+        "enums",
+        "foreign",
+        "functions",
+        "js-date",
+        "maybe",
+        "media-types",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce",
+        "web-dom",
+        "web-events",
+        "web-file",
+        "web-storage"
+      ]
+    },
+    "web-storage": {
+      "type": "registry",
+      "version": "5.0.0",
+      "integrity": "sha256-YJfos55oeKtBStNfoWfeflSy8j+4IDym5eaZtIY7YM4=",
+      "dependencies": [
+        "effect",
+        "maybe",
+        "nullable",
+        "prelude",
+        "unsafe-coerce",
+        "web-events"
+      ]
+    },
     "web-streams": {
       "type": "registry",
       "version": "4.0.0",
@@ -2133,6 +2438,30 @@
         "nullable",
         "prelude",
         "tuples"
+      ]
+    },
+    "web-xhr": {
+      "type": "registry",
+      "version": "5.0.2",
+      "integrity": "sha256-VRZe4dFkjH4esoV2FB/Jg9FgRH7LMSzn8/brGIGOwAo=",
+      "dependencies": [
+        "arraybuffer-types",
+        "datetime",
+        "effect",
+        "either",
+        "enums",
+        "foreign",
+        "http-methods",
+        "maybe",
+        "media-types",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce",
+        "web-dom",
+        "web-events",
+        "web-file",
+        "web-html"
       ]
     },
     "yoga-json": {
