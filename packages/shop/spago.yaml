@@ -1,0 +1,12 @@
+package:
+  name: morevi-shop
+  description: Shop workflows in Aff over a record of services, without driver or npm imports
+  dependencies:
+    - aff
+    - arrays
+    - either
+    - foldable-traversable
+    - maybe
+    - morevi-core
+    - prelude
+    - strings

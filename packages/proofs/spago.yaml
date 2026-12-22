@@ -2,9 +2,23 @@ package:
   name: morevi-proofs
   description: Theorems about the shop, and checks. Nothing imports this
   dependencies:
+    - aff
     - arrays
+    - effect
+    - either
+    - exceptions
+    - foldable-traversable
     - maybe
     - morevi-core
+    - morevi-shop
+    - ordered-collections
+    - parallel
     - prelude
     - prove
+    - prove-aff
+    - prove-machine
+    - prove-network
+    - prove-turso
+    - refs
     - strings
+    - tuples
