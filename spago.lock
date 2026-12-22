@@ -199,30 +199,43 @@
             "arraybuffer",
             "arraybuffer-types",
             "arrays",
+            "bank",
+            "datetime",
             "effect",
             "either",
             "exceptions",
             "fetch",
             "foldable-traversable",
+            "http-methods",
             "integers",
             "js-uri",
+            "mail",
             "maybe",
             "morevi-core",
+            "morevi-shop",
+            "newtype",
             "node-buffer",
+            "node-process",
+            "now",
             "npm",
+            "parallel",
             "prelude",
             "react-basic-dom",
             "react-basic-hooks",
             "strings",
             "tanstack-router",
             "tanstack-start",
+            "tuples",
             "turso",
             "yoga-json",
             "yoga-subtlecrypto"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [
+            "nullable",
+            "refs"
+          ]
         }
       },
       "npm": {
