@@ -81,24 +81,27 @@ recoverAwaitingBankOrders services = do
       Right _ -> pure (count + 1)
       Left _ -> pure count
 
--- | Step 2 of the 1-minute job: reconciles every `AwaitingPayment` order and latches
--- | `BankWaitTooLongAlert` once if still unpaid after 1 hour.
+-- | Step 2 of the 1-minute job: reconciles every `AwaitingPayment` order (skipping orders
+-- | already flagged for amount mismatch) and latches `BankWaitTooLongAlert` once if still
+-- | unpaid after 1 hour without an amount mismatch alert.
 reconcilePendingOrders :: Services -> Aff Int
 reconcilePendingOrders services = do
   orders <- services.db.listAwaitingPayment
-  foldM reconcileOne 0 orders
+  let active = Array.filter (not <<< _.alerts.amountMismatch) orders
+  foldM reconcileOne 0 active
   where
   reconcileOne :: Int -> OrderRecord -> Aff Int
   reconcileOne count order = do
     { order: current } <- reconcileOrderCore services order
     now <- services.clock.now
     when
-      ( shouldAlertBankWait
-          { state: current.state
-          , createdAt: current.createdAt
-          , now
-          , alerts: current.alerts
-          }
+      ( not current.alerts.amountMismatch
+          && shouldAlertBankWait
+            { state: current.state
+            , createdAt: current.createdAt
+            , now
+            , alerts: current.alerts
+            }
       )
       (void (services.db.latchOrderAlert { orderId: current.id, kind: BankWaitTooLongAlert, now }))
     pure (count + 1)

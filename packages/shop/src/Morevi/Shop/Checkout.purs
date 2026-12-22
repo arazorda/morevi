@@ -14,10 +14,10 @@ import Data.Either (Either(..))
 import Data.Maybe (Maybe(..))
 import Data.String as String
 import Effect.Aff (Aff, attempt, throwError)
-import Morevi.Cart (CartError(..), CartLine)
+import Morevi.Cart (CartError(..), CartLine, ProductId)
 import Morevi.Cart as Cart
 import Morevi.Money as Money
-import Morevi.Order (OrderState(..), UnpaidStage(..), isDefinitiveCreateRefusal)
+import Morevi.Order (OrderState(..), UnpaidStage(..), isDefinitiveCreateRefusal, noAlerts)
 import Morevi.Shop.Outbox (invalidateProductsBestEffort)
 import Morevi.Shop.Types
   ( BankCreateFailure(..)
@@ -28,6 +28,7 @@ import Morevi.Shop.Types
   , OrderRecord
   , ReserveBatchError(..)
   , Services
+  , unpaidBrowserIdOf
   )
 
 -- | Runs checkout with automatic retry recovery if the step-1 database answer is lost.
@@ -72,9 +73,7 @@ checkoutWithRetries services maxReserveAttempts req =
     attempt (services.db.reserveOrder newOrder) >>= case _ of
       Right (Right _) -> do
         invalidateProductsBestEffort services (map _.productId newOrder.lines)
-        services.db.findOrderById newOrder.id >>= case _ of
-          Just saved -> ensureBankOrder services saved false
-          Nothing -> pure (Left CheckoutConflict)
+        ensureBankOrder services (initialOrderRecord newOrder) false
 
       Right (Left UniqueUnpaidBrowser) ->
         recoverAfterUniqueBrowser triesLeft newOrder
@@ -188,17 +187,38 @@ validateRequest req = do
   else if Array.null req.lines then
     Left (CheckoutInvalidCart EmptyCart)
   else do
-    validateLines req.lines
+    validateLines [] req.lines
     case Cart.orderTotal req.lines req.fulfilment of
       Nothing -> Left (CheckoutInvalidCart TotalOverflow)
       Just total -> Right { email, total }
   where
-  validateLines :: Array CartLine -> Either CheckoutError Unit
-  validateLines lines = case Array.uncons lines of
+  validateLines :: Array ProductId -> Array CartLine -> Either CheckoutError Unit
+  validateLines seen lines = case Array.uncons lines of
     Nothing -> Right unit
     Just { head, tail }
+      | Array.elem head.productId seen -> Left (CheckoutDuplicateProduct head.productId)
       | head.quantity <= 0 -> Left (CheckoutInvalidCart (InvalidQuantity head.productId))
       | not (Money.isValid head.unitPrice) -> Left (CheckoutInvalidCart (InvalidPrice head.productId))
       | otherwise -> case Cart.lineTotal head of
           Nothing -> Left (CheckoutInvalidCart TotalOverflow)
-          Just _ -> validateLines tail
+          Just _ -> validateLines (Array.snoc seen head.productId) tail
+
+initialOrderRecord :: NewOrder -> OrderRecord
+initialOrderRecord newOrder =
+  { id: newOrder.id
+  , orderNumber: newOrder.orderNumber
+  , accessToken: newOrder.accessToken
+  , browserId: newOrder.browserId
+  , unpaidBrowserId: unpaidBrowserIdOf (Unpaid AwaitingBankOrder) newOrder.browserId
+  , customerEmail: newOrder.customerEmail
+  , language: newOrder.language
+  , fulfilment: newOrder.fulfilment
+  , lines: newOrder.lines
+  , total: newOrder.total
+  , bankIdempotencyKey: newOrder.bankIdempotencyKey
+  , bankOrderId: Nothing
+  , paymentUrl: Nothing
+  , state: Unpaid AwaitingBankOrder
+  , alerts: noAlerts
+  , createdAt: newOrder.createdAt
+  }

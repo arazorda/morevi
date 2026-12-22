@@ -157,6 +157,7 @@ type BankState =
   , charges :: Array String
   , refundKeys :: Map String String
   , refundsPaid :: Array String
+  , statusPolls :: Int
   }
 
 type MailState =
@@ -226,6 +227,7 @@ newWorld cfg = do
     , references _.productId products _.productId
     , check "quantity_positive" (\l -> l.quantity > 0)
     , check "price_unchanged" (\l -> l.unitPrice == l.currentPrice)
+    , unique "order_lines.order_product" (\l -> Tuple l.orderId l.productId)
     ]
     []
   outbox <- table db
@@ -258,6 +260,7 @@ newWorld cfg = do
     , charges: []
     , refundKeys: Map.empty
     , refundsPaid: []
+    , statusPolls: 0
     }
   mail <- liftEffect $ Ref.new
     { failOrderEmails: cfg.failOrderEmails
@@ -438,7 +441,7 @@ bankService world =
   , getOrderStatus: \bankOrderId -> do
       anyTime ("bank.getOrderStatus " <> bankOrderId)
       liftEffect do
-        st <- Ref.read world.bank
+        st <- Ref.modify (\s -> s { statusPolls = s.statusPolls + 1 }) world.bank
         case Map.lookup bankOrderId st.ordersById of
           Nothing -> pure (Right ReceiptPending)
           Just entry -> pure (Right entry.status)

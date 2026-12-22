@@ -467,16 +467,34 @@ amountMismatchLatchesAlertOnce = everyOrder do
           parTraverse_ (\_ -> void (reconcileByBankOrderId services b2)) [ 1, 2 ]
           _ <- flushAlerts services
           _ <- flushAlerts services
+          pollsBeforeCron <- liftEffect (_.statusPolls <$> Ref.read world.bank)
+          -- | Subsequent callbacks and 1-hour cron ticks must NOT re-poll BOG or latch BankWaitTooLongAlert.
+          lateCb <- reconcileByBankOrderId services b1
+          advanceClock world Time.bankWaitAlertThreshold
+          reconciledByCron <- reconcilePendingOrders services
+          _ <- flushAlerts services
           liftEffect do
             ords <- rows world.orders
             als <- rows world.alerts
             mailSt <- Ref.read world.mail
+            bankSt <- Ref.read world.bank
             let
-              o1Unpaid = Array.any (\o -> o.id == o1.id && o.state == o1.state && o.alerts.amountMismatch) ords
-              o2Unpaid = Array.any (\o -> o.id == o2.id && o.state == o2.state && o.alerts.amountMismatch) ords
+              o1Ok = Array.any
+                (\o -> o.id == o1.id && o.state == o1.state && o.alerts.amountMismatch && not o.alerts.bankWaitTooLong)
+                ords
+              o2Ok = Array.any
+                (\o -> o.id == o2.id && o.state == o2.state && o.alerts.amountMismatch && not o.alerts.bankWaitTooLong)
+                ords
             pure
-              ( o1Unpaid
-                  && o2Unpaid
+              ( o1Ok
+                  && o2Ok
+                  &&
+                    ( case lateCb of
+                        ReconcileUnchanged _ -> true
+                        _ -> false
+                    )
+                  && reconciledByCron == 0
+                  && bankSt.statusPolls == pollsBeforeCron
                   && Array.length als == 2
                   && Array.length mailSt.sentShopAlerts == 2
               )
@@ -865,12 +883,23 @@ checkoutRejectsPriceChangeAndMissingProduct = everyOrder do
     , fulfilment: Pickup
     , lines: [ { productId: "lp-missing", unitPrice: recordPrice, quantity: 1 } ]
     }
+  duplicateProdRes <- checkoutWithRetries services 1
+    { browserId: "browser-c"
+    , customerEmail: "c@example.com"
+    , language: Ka
+    , fulfilment: Pickup
+    , lines:
+        [ { productId: "lp-1", unitPrice: recordPrice, quantity: 1 }
+        , { productId: "lp-1", unitPrice: recordPrice, quantity: 1 }
+        ]
+    }
   liftEffect do
     ords <- rows world.orders
     c <- inventoryCount world "lp-1"
     pure
       ( stalePriceRes == Left CheckoutPriceChanged
           && missingProdRes == Left CheckoutProductUnavailable
+          && duplicateProdRes == Left (CheckoutDuplicateProduct "lp-1")
           && Array.null ords
           && c == { stock: 1, reserved: 0, sold: 0 }
       )

@@ -415,6 +415,7 @@ type CheckoutRequest =
 
 data CheckoutError
   = CheckoutInvalidCart CartError
+  | CheckoutDuplicateProduct ProductId
   | CheckoutInvalidEmail
   | CheckoutProductUnavailable
   | CheckoutPriceChanged
@@ -428,6 +429,7 @@ derive instance Eq CheckoutError
 instance Show CheckoutError where
   show = case _ of
     CheckoutInvalidCart err -> "CheckoutInvalidCart (" <> show err <> ")"
+    CheckoutDuplicateProduct pid -> "CheckoutDuplicateProduct " <> show pid
     CheckoutInvalidEmail -> "CheckoutInvalidEmail"
     CheckoutProductUnavailable -> "CheckoutProductUnavailable"
     CheckoutPriceChanged -> "CheckoutPriceChanged"

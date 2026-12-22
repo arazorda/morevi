@@ -200,9 +200,9 @@ step w = case _ of
         w
     _, _ -> w
 
-  -- | 1-hour bank wait alert latch while still unpaid.
+  -- | 1-hour bank wait alert latch while still unpaid (and not already flagged for amount mismatch).
   BankWaitsOneHour
-    | isUnpaid w.orderState && not w.alerts.bankWaitTooLong ->
+    | isUnpaid w.orderState && not w.alerts.bankWaitTooLong && not w.alerts.amountMismatch ->
         w { alerts = (latchAlert BankWaitTooLongAlert w.alerts).latch }
 
   -- | Pickup lifecycle.
