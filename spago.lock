@@ -1,6 +1,52 @@
 {
   "workspace": {
     "packages": {
+      "bank": {
+        "path": "packages/bank",
+        "core": {
+          "dependencies": [
+            "aff",
+            "arrays",
+            "avar",
+            "bifunctors",
+            "control",
+            "datetime",
+            "effect",
+            "either",
+            "enums",
+            "fetch",
+            "foreign",
+            "http-methods",
+            "integers",
+            "js-uri",
+            "maybe",
+            "newtype",
+            "node-buffer",
+            "now",
+            "numbers",
+            "parallel",
+            "prelude",
+            "refs",
+            "strings",
+            "transformers",
+            "yoga-json",
+            "yoga-subtlecrypto"
+          ]
+        },
+        "test": {
+          "dependencies": [
+            "exceptions",
+            "foldable-traversable",
+            "foreign-object",
+            "node-event-emitter",
+            "node-http",
+            "node-net",
+            "node-streams",
+            "spec",
+            "spec-node"
+          ]
+        }
+      },
       "morevi-core": {
         "path": "packages/core",
         "core": {
@@ -1060,6 +1106,32 @@
         "prelude"
       ]
     },
+    "fetch": {
+      "type": "registry",
+      "version": "4.1.0",
+      "integrity": "sha256-AY3VFeK1Y0Mc6Gsr0DCXlbAn4MnhCXFW48EJW8XMdDI=",
+      "dependencies": [
+        "aff",
+        "arraybuffer-types",
+        "bifunctors",
+        "effect",
+        "either",
+        "foreign",
+        "http-methods",
+        "js-fetch",
+        "js-promise",
+        "js-promise-aff",
+        "maybe",
+        "newtype",
+        "ordered-collections",
+        "prelude",
+        "record",
+        "strings",
+        "typelevel-prelude",
+        "web-file",
+        "web-streams"
+      ]
+    },
     "foldable-traversable": {
       "type": "registry",
       "version": "6.0.1",
@@ -1192,6 +1264,16 @@
         "unfoldable"
       ]
     },
+    "http-methods": {
+      "type": "registry",
+      "version": "6.1.0",
+      "integrity": "sha256-WbjEmCv6rysY/aKwlrcspyzShi5bIQy+AFpDzPMnSP4=",
+      "dependencies": [
+        "either",
+        "prelude",
+        "strings"
+      ]
+    },
     "identity": {
       "type": "registry",
       "version": "6.0.1",
@@ -1247,6 +1329,72 @@
         "prelude"
       ]
     },
+    "js-fetch": {
+      "type": "registry",
+      "version": "0.2.1",
+      "integrity": "sha256-jsMrMh8kIUW5bHbHl7hy8ev/iMru1MzfDa+hoAxo14Q=",
+      "dependencies": [
+        "arraybuffer-types",
+        "arrays",
+        "effect",
+        "foldable-traversable",
+        "foreign",
+        "foreign-object",
+        "functions",
+        "http-methods",
+        "js-promise",
+        "maybe",
+        "newtype",
+        "prelude",
+        "record",
+        "tuples",
+        "typelevel-prelude",
+        "unfoldable",
+        "web-file",
+        "web-streams"
+      ]
+    },
+    "js-promise": {
+      "type": "registry",
+      "version": "1.0.0",
+      "integrity": "sha256-u+6+ofIwT5XhT2fbMu4dShwkyWGfPRt9642Cnzw/Wvk=",
+      "dependencies": [
+        "effect",
+        "exceptions",
+        "foldable-traversable",
+        "functions",
+        "maybe",
+        "newtype",
+        "prelude"
+      ]
+    },
+    "js-promise-aff": {
+      "type": "registry",
+      "version": "1.0.0",
+      "integrity": "sha256-gEKAdNnTWjXS+tTp/AhYl/ezloKfuoQFcBKrdOx2USo=",
+      "dependencies": [
+        "aff",
+        "control",
+        "effect",
+        "either",
+        "exceptions",
+        "foreign",
+        "js-promise",
+        "maybe",
+        "prelude",
+        "transformers"
+      ]
+    },
+    "js-uri": {
+      "type": "registry",
+      "version": "3.1.0",
+      "integrity": "sha256-7waHOctAfqhhw540FNJ7C/YsDMQW9TmA+SpHhduH6Uw=",
+      "dependencies": [
+        "functions",
+        "maybe",
+        "prelude"
+      ]
+    },
     "lazy": {
       "type": "registry",
       "version": "6.0.1",
@@ -1284,6 +1432,15 @@
       "dependencies": [
         "control",
         "invariant",
+        "newtype",
+        "prelude"
+      ]
+    },
+    "media-types": {
+      "type": "registry",
+      "version": "6.0.0",
+      "integrity": "sha256-3Wyq+vfqJFTmy1k6DGVnXStxtZxgK631wusDPzlFVxg=",
+      "dependencies": [
         "newtype",
         "prelude"
       ]
@@ -1368,6 +1525,47 @@
         "strings"
       ]
     },
+    "node-http": {
+      "type": "registry",
+      "version": "9.1.1",
+      "integrity": "sha256-r0k4yR8hu64OYdzqasZQEb5eIWbgCBLzAnQ8/cKNLzU=",
+      "dependencies": [
+        "arrays",
+        "datetime",
+        "effect",
+        "exceptions",
+        "foreign",
+        "foreign-object",
+        "maybe",
+        "node-buffer",
+        "node-event-emitter",
+        "node-net",
+        "node-streams",
+        "node-tls",
+        "node-url",
+        "nullable",
+        "prelude",
+        "unsafe-coerce"
+      ]
+    },
+    "node-net": {
+      "type": "registry",
+      "version": "5.1.1",
+      "integrity": "sha256-grFL+zo4gsMawZwEoXJ9jJuAG0Jwgd5ymB8efHEYGIQ=",
+      "dependencies": [
+        "datetime",
+        "effect",
+        "exceptions",
+        "maybe",
+        "node-event-emitter",
+        "node-fs",
+        "node-streams",
+        "nullable",
+        "partial",
+        "prelude",
+        "unsafe-coerce"
+      ]
+    },
     "node-path": {
       "type": "registry",
       "version": "5.0.1",
@@ -1413,6 +1611,39 @@
         "st",
         "tailrec",
         "unsafe-coerce"
+      ]
+    },
+    "node-tls": {
+      "type": "registry",
+      "version": "0.3.2",
+      "integrity": "sha256-ibsSlBM++4+mOoUmlYBwnDnuhRaZLWV4brWGckhb+Fg=",
+      "dependencies": [
+        "effect",
+        "either",
+        "exceptions",
+        "foreign",
+        "maybe",
+        "node-buffer",
+        "node-event-emitter",
+        "node-net",
+        "nullable",
+        "partial",
+        "prelude",
+        "unsafe-coerce"
+      ]
+    },
+    "node-url": {
+      "type": "registry",
+      "version": "7.0.2",
+      "integrity": "sha256-5Ia6sFEh07E4rQsys0q1MoWUsjuwCSlG3LoyXeEFVPk=",
+      "dependencies": [
+        "effect",
+        "foreign",
+        "functions",
+        "maybe",
+        "nullable",
+        "prelude",
+        "tuples"
       ]
     },
     "nonempty": {
@@ -1843,6 +2074,60 @@
         "unsafe-coerce"
       ]
     },
+    "web-events": {
+      "type": "registry",
+      "version": "4.0.0",
+      "integrity": "sha256-wZNeldG0OU+8qGycUJ9e6vxf1/GC4Ep4OlRMhvjs9LA=",
+      "dependencies": [
+        "datetime",
+        "effect",
+        "enums",
+        "foreign",
+        "functions",
+        "maybe",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce"
+      ]
+    },
+    "web-file": {
+      "type": "registry",
+      "version": "4.0.0",
+      "integrity": "sha256-txsdkeWBKU/+5v9m5c6kysgJQSDyV1r7MHaeT4STpjQ=",
+      "dependencies": [
+        "datetime",
+        "effect",
+        "enums",
+        "foreign",
+        "integers",
+        "maybe",
+        "media-types",
+        "nullable",
+        "numbers",
+        "partial",
+        "prelude",
+        "tuples",
+        "unfoldable",
+        "unsafe-coerce",
+        "web-events"
+      ]
+    },
+    "web-streams": {
+      "type": "registry",
+      "version": "4.0.0",
+      "integrity": "sha256-iKQbHh/3wNOWyGTZmWJZ1Yuri9J/wQIJKXcxrELaHVo=",
+      "dependencies": [
+        "arraybuffer-types",
+        "effect",
+        "exceptions",
+        "js-promise",
+        "maybe",
+        "nullable",
+        "prelude",
+        "tuples"
+      ]
+    },
     "yoga-json": {
       "type": "registry",
       "version": "5.2.1",
@@ -1880,6 +2165,24 @@
         "unsafe-coerce",
         "variant",
         "yoga-tree"
+      ]
+    },
+    "yoga-subtlecrypto": {
+      "type": "registry",
+      "version": "0.1.0",
+      "integrity": "sha256-5RTkF5hrBCNP2+kgs8lDyT1dIbuki69eiV7vZsThd7Y=",
+      "dependencies": [
+        "aff",
+        "aff-promise",
+        "arraybuffer-types",
+        "either",
+        "foreign",
+        "functions",
+        "maybe",
+        "prelude",
+        "transformers",
+        "tuples",
+        "unsafe-coerce"
       ]
     },
     "yoga-tree": {

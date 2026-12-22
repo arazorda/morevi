@@ -1,0 +1,42 @@
+package:
+  name: bank
+  description: Bank of Georgia E-Commerce Payments API client and callback verifier
+  dependencies:
+    - aff
+    - arrays
+    - avar
+    - bifunctors
+    - control
+    - datetime
+    - effect
+    - either
+    - enums
+    - fetch
+    - foreign
+    - http-methods
+    - integers
+    - js-uri
+    - maybe
+    - newtype
+    - node-buffer
+    - now
+    - numbers
+    - parallel
+    - prelude
+    - refs
+    - strings
+    - transformers
+    - yoga-json
+    - yoga-subtlecrypto
+  test:
+    main: Test.Bank.Main
+    dependencies:
+      - exceptions
+      - foldable-traversable
+      - foreign-object
+      - node-event-emitter
+      - node-http
+      - node-net
+      - node-streams
+      - spec
+      - spec-node
