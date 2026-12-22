@@ -505,6 +505,10 @@ describe("Phase 3 E2E: Checkout, RSA-signed Bank Callback, Return Page, and Outb
     expect(mockBog.state.createdOrders[0].acceptLanguage).toBe("en");
     expect(mockBog.state.createdOrders[0].request.external_order_id).toBe(checkoutBody.orderNumber);
     expect(mockBog.state.createdOrders[0].request.purchase_units.total_amount).toBe(125);
+    expect(mockBog.state.createdOrders[0].request.redirect_urls).toEqual({
+      success: `https://morevi.ge/en/orders/${checkoutBody.accessToken}?reconcile=1&status=success`,
+      fail: `https://morevi.ge/en/orders/${checkoutBody.accessToken}?reconcile=1&status=fail`,
+    });
 
     // 2. Retrying checkout with the same browser cookie resumes the saved link without creating a 2nd BOG order
     const retryRes = await h.checkout({
@@ -1151,6 +1155,8 @@ describe("Phase 3 Nitro Vercel build: route mounting & zero browser bundle leaka
       "MAIL_FROM",
       "SHOP_ALERT_EMAILS",
       "SHOP_ALERT_WEBHOOK_URL",
+      "SHOP_PICKUP_NOTE_KA",
+      "SHOP_PICKUP_NOTE_EN",
       "CRON_SECRET",
       "ADMIN_SECRET",
     ];
@@ -1208,14 +1214,16 @@ describe("Phase 3 Nitro Vercel build: route mounting & zero browser bundle leaka
       process.env.BOG_AUTH_URL = mockBog.authUrl;
       process.env.BOG_API_BASE_URL = mockBog.baseUrl;
       process.env.BOG_CALLBACK_URL = "https://morevi.ge/api/bank/callback";
-      process.env.BOG_SUCCESS_URL = "https://morevi.ge/checkout/return?status=success";
-      process.env.BOG_FAIL_URL = "https://morevi.ge/checkout/return?status=fail";
+      delete process.env.BOG_SUCCESS_URL;
+      delete process.env.BOG_FAIL_URL;
       process.env.BOG_PUBLIC_KEY_PEM = rsaKeys.publicKey;
       process.env.RESEND_API_KEY = "re_full_test_key";
       process.env.RESEND_API_BASE_URL = mockResend.baseUrl;
       process.env.MAIL_FROM = "Morevi <orders@morevi.ge>";
       process.env.SHOP_ALERT_EMAILS = "ops@morevi.ge";
       process.env.SHOP_ALERT_WEBHOOK_URL = mockWebhook.url;
+      process.env.SHOP_PICKUP_NOTE_KA = "თბილისი, რუსთაველის 10 (12:00-20:00)";
+      process.env.SHOP_PICKUP_NOTE_EN = "10 Rustaveli Ave, Tbilisi (12:00-20:00)";
       process.env.CRON_SECRET = "full-cron-secret";
       process.env.ADMIN_SECRET = "full-admin-secret";
 
@@ -1289,6 +1297,7 @@ describe("Phase 3 Nitro Vercel build: route mounting & zero browser bundle leaka
       expect(confirmMail.idempotencyKey).toBeTruthy();
       expect(confirmMail.body.text).toContain("Björk — Homogenic");
       expect(confirmMail.body.text).toContain("85.00 GEL");
+      expect(confirmMail.body.text).toContain("10 Rustaveli Ave, Tbilisi (12:00-20:00)");
 
       // 3. Return page lookup via accessToken
       const orderRes = await serverHandler.fetch(

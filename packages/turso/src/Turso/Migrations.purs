@@ -162,6 +162,7 @@ END"""
   product_id TEXT NOT NULL REFERENCES products (id),
   unit_price_tetri INTEGER NOT NULL CONSTRAINT order_line_unit_price_bounds CHECK (unit_price_tetri >= 0 AND unit_price_tetri <= 100000000),
   current_price_tetri INTEGER NOT NULL CONSTRAINT price_unchanged CHECK (unit_price_tetri = current_price_tetri),
+  product_status TEXT NOT NULL DEFAULT 'active' CONSTRAINT product_active CHECK (product_status = 'active'),
   quantity INTEGER NOT NULL CONSTRAINT quantity_positive CHECK (quantity > 0),
   PRIMARY KEY (order_id, product_id)
 ) STRICT"""
@@ -259,5 +260,6 @@ END"""
   , "CREATE INDEX IF NOT EXISTS idx_outbox_state ON outbox (state, claimed_until)"
   , "CREATE INDEX IF NOT EXISTS idx_shop_alerts_send_state ON shop_alerts (send_state, claimed_until)"
   , "CREATE INDEX IF NOT EXISTS idx_login_codes_email_created ON login_codes (email, created_at)"
+  , "CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at)"
   , "CREATE INDEX IF NOT EXISTS idx_legacy_orders_email ON legacy_orders (customer_email, created_at DESC)"
   ]

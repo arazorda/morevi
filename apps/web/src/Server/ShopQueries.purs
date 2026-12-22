@@ -55,7 +55,8 @@ type ShopQueries =
   , findSessionByTokenHash :: { tokenHash :: String, now :: Timestamp } -> Aff (Maybe SessionRecord)
   , deleteSessionByTokenHash :: String -> Aff Unit
   , isAdminEmail :: String -> Aff Boolean
-  , listAdminAlertsOverview :: Aff AdminAlertsOverview
+  , listAdminAlertsOverview :: Timestamp -> Aff AdminAlertsOverview
+  , pruneExpiredAuth :: Timestamp -> Aff { deletedSessions :: Int, deletedLoginCodes :: Int }
   , upsertProduct :: UpsertProductInput -> Aff Unit
   , addAdminEmail :: String -> Aff Unit
   }

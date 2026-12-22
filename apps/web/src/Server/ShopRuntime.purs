@@ -132,8 +132,8 @@ buildShopApiEnv request backend = do
   bogAuthUrl <- fromMaybe Bank.defaultAuthUrl <$> getNonEmptyEnv "BOG_AUTH_URL"
   bogApiBaseUrl <- fromMaybe Bank.defaultApiBaseUrl <$> getNonEmptyEnv "BOG_API_BASE_URL"
   bogCallbackUrl <- fromMaybe (shopBaseUrl <> "/api/bank/callback") <$> getNonEmptyEnv "BOG_CALLBACK_URL"
-  bogSuccessUrl <- fromMaybe (shopBaseUrl <> "/checkout/return?status=success") <$> getNonEmptyEnv "BOG_SUCCESS_URL"
-  bogFailUrl <- fromMaybe (shopBaseUrl <> "/checkout/return?status=fail") <$> getNonEmptyEnv "BOG_FAIL_URL"
+  mBogSuccessUrl <- getNonEmptyEnv "BOG_SUCCESS_URL"
+  mBogFailUrl <- getNonEmptyEnv "BOG_FAIL_URL"
   bogTtlMinutes <- map (\s -> Int.fromString s) <$> getNonEmptyEnv "BOG_TTL_MINUTES"
   bogPublicKeyPem <- map normalizePem <$> getNonEmptyEnv "BOG_PUBLIC_KEY_PEM"
 
@@ -143,9 +143,18 @@ buildShopApiEnv request backend = do
   resendApiBaseUrl <- fromMaybe Mail.defaultApiBaseUrl <$> getNonEmptyEnv "RESEND_API_BASE_URL"
   alertEmailsRaw <- getNonEmptyEnv "SHOP_ALERT_EMAILS"
   alertWebhookUrl <- getNonEmptyEnv "SHOP_ALERT_WEBHOOK_URL"
+  mPickupKa <- getNonEmptyEnv "SHOP_PICKUP_NOTE_KA"
+  mPickupEn <- getNonEmptyEnv "SHOP_PICKUP_NOTE_EN"
   adminBearerSecret <- getNonEmptyEnv "ADMIN_SECRET"
 
   let
+    bogRedirectOverride = case mBogSuccessUrl, mBogFailUrl of
+      Just success, Just fail -> Just { success, fail }
+      _, _ -> Nothing
+    pickupNote = case mPickupKa, mPickupEn of
+      Just ka, Just en -> Just { ka, en }
+      _, _ -> Nothing
+
     bankConfig :: Bank.Config
     bankConfig = (Bank.defaultConfig { clientId: bogClientId, clientSecret: bogClientSecret })
       { authUrl = bogAuthUrl
@@ -170,8 +179,9 @@ buildShopApiEnv request backend = do
     mailClient = Mail.newClient mailConfig
     bankService = bankServiceFromClient
       { client: bankClient
+      , shopBaseUrl
       , callbackUrl: bogCallbackUrl
-      , redirectUrls: { success: bogSuccessUrl, fail: bogFailUrl }
+      , redirectUrls: bogRedirectOverride
       , ttlMinutes: join bogTtlMinutes
       }
     mailService = mailServiceFromClient
@@ -179,6 +189,7 @@ buildShopApiEnv request backend = do
       , shopBaseUrl
       , shopAlertEmails
       , alertWebhookUrl
+      , pickupNote
       , findOrderEmailContext: backend.queries.findOrderEmailContext
       }
 

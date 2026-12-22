@@ -42,7 +42,7 @@ getRecord = createServerFn GET
           setPublicCacheHeaders
             { cdnMaxAge: 3600
             , staleWhileRevalidate: 86400
-            , tags: [ "record-" <> rec.slug, "catalogue" ]
+            , tags: [ "product:" <> rec.id, "catalogue" ]
             }
           pure rec
         Nothing -> do

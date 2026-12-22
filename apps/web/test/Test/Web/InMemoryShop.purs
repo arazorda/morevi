@@ -648,19 +648,38 @@ mkShopQueries stateRef =
       st <- Ref.read stateRef
       pure (Array.elem (normalizeEmail rawEmail) st.adminEmails)
 
-  , listAdminAlertsOverview: liftEffect do
+  , listAdminAlertsOverview: \now -> liftEffect do
       st <- Ref.read stateRef
       let
+        stuckCutoffMs = Time.toEpochMs now - Time.toMilliseconds (Time.minutes 20.0)
         failedOutbox = Array.filter (\item -> item.entry.state == OutboxFailed) st.outbox
         stuckOrders = Array.filter
           ( \o ->
-              (isUnpaid o.state && (o.alerts.bankWaitTooLong || o.alerts.amountMismatch))
+              (isUnpaid o.state && Time.toEpochMs o.createdAt <= stuckCutoffMs)
+                || o.alerts.refundRefused
+                || o.alerts.emailFailed
+                || o.alerts.amountMismatch
+                || o.alerts.bankWaitTooLong
                 || case o.state of
                   OrderRefund { state: RefundRefused } -> true
                   _ -> false
           )
           st.orders
       pure { alerts: st.alerts, failedOutbox, stuckOrders }
+
+  , pruneExpiredAuth: \now -> liftEffect do
+      st <- Ref.read stateRef
+      let
+        nowMs = Time.toEpochMs now
+        rateWindowStartMs = nowMs - Time.toMilliseconds (Time.minutes 10.0)
+        { yes: keptSessions, no: droppedSessions } =
+          Array.partition (\s -> Time.toEpochMs s.expiresAt > nowMs) st.sessions
+        { yes: keptCodes, no: droppedCodes } =
+          Array.partition
+            (\c -> Time.toEpochMs c.expiresAt > nowMs || Time.toEpochMs c.createdAt >= rateWindowStartMs)
+            st.loginCodes
+      Ref.write (st { sessions = keptSessions, loginCodes = keptCodes }) stateRef
+      pure { deletedSessions: Array.length droppedSessions, deletedLoginCodes: Array.length droppedCodes }
 
   , upsertProduct: \product -> liftEffect do
       Ref.modify_
@@ -694,6 +713,7 @@ validateStockAndPrices products lines = go products lines
       case Array.find (\p -> p.id == head.productId) acc of
         Nothing -> Left ProductMissing
         Just prod
+          | prod.status /= "active" -> Left ProductMissing
           | prod.priceTetri /= Money.toTetri head.unitPrice -> Left PriceMismatch
           | prod.stock < head.quantity -> Left InsufficientStock
           | otherwise ->

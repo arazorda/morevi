@@ -248,13 +248,13 @@ describe("Phase 0b bilingual cached pages, GET server functions, and 404s", () =
       "public, s-maxage=3600, stale-while-revalidate=86400"
     );
     expect(kaRes.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
-    expect(kaRes.headers.get("vercel-cache-tag")).toBe("record-bjork-homogenic,catalogue");
+    expect(kaRes.headers.get("vercel-cache-tag")).toBe("product:bjork-homogenic,catalogue");
     const kaHtml = await kaRes.text();
     expect(kaHtml).toContain("1997 წლის ისლანდიური ელექტრონიკის კლასიკა");
 
     const enRes = await serverHandler.fetch(new Request("http://localhost:3000/en/records/bjork-homogenic"));
     expect(enRes.status).toBe(200);
-    expect(enRes.headers.get("vercel-cache-tag")).toBe("record-bjork-homogenic,catalogue");
+    expect(enRes.headers.get("vercel-cache-tag")).toBe("product:bjork-homogenic,catalogue");
     const enHtml = await enRes.text();
     expect(enHtml).toContain("1997 Icelandic electronic classic on 180g vinyl.");
   });

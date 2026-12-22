@@ -285,6 +285,7 @@ type DatabaseService =
 type BankCreateOrderInput =
   { idempotencyKey :: String
   , externalOrderId :: String
+  , accessToken :: String
   , language :: Language
   , total :: Money
   , lines :: Array CartLine

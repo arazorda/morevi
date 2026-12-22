@@ -18,6 +18,8 @@ module Morevi.Shop.Checks
   , latePaymentRefundPostCrashNeverAddsStock
   , loginCodeRateLimitAndSingleUse
   , lostAnswerRetryAfterStateChange
+  , lostBankCreateAnswerRecoversViaCron
+  , lostBankRefundAnswerPaysRefundOnce
   , paidOrderGetsEmailDespiteCrash
   , refundPaidOnceAndRestockRule
   , unreliableWebhookAndCronFallback
@@ -83,6 +85,7 @@ import Morevi.Shop.World
   , setBankOrderStatus
   , servicesOf
   , servicesWithLostDbAnswers
+  , servicesWithLossyBank
   )
 import Morevi.Time as Time
 import Proof.Concurrent (EveryOrder, always, everyOrder, untilQuiet)
@@ -940,4 +943,84 @@ unreliableWebhookAndCronFallback = everyOrder do
                 && c == { stock: 0, reserved: 0, sold: 1 }
             )
       Nothing -> pure false
+    _ -> pure false
+
+-- | 22. Lost HTTP response from BOG during step-2 `createOrder` while the server stays alive:
+-- |     server sees `CheckoutBankUnavailable` (never releases stock), BOG may or may not have
+-- |     created the order, and the 1-minute cron recovers with the same `Idempotency-Key` so
+-- |     at most 1 bank order exists and a paid buyer always gets the record & email.
+lostBankCreateAnswerRecoversViaCron :: EveryOrder
+lostBankCreateAnswerRecoversViaCron = everyOrder do
+  world <- newWorld
+    ( (defaultWorldConfig [ recordProduct 1 ])
+        { bankCreateBehaviour = BankCreateOk (ReceiptPaid paidReport) }
+    )
+  always "stock conserved on lost bank create answer" do
+    c <- inventoryCount world "lp-1"
+    pure (c.stock >= 0 && c.stock + c.reserved + c.sold == 1)
+  bankProc <- newProcess "bog-create"
+  let lossyServices = servicesWithLossyBank world bankProc
+  let cleanServices = servicesOf world
+  _ <- checkoutWithRetries lossyServices 1 (buyReq "browser-a" "a@example.com")
+  untilQuiet
+  advanceClock world Time.bankCreationGrace
+  _ <- runCronTick cleanServices
+  advanceClock world Time.outboxClaimLease
+  _ <- runCronTick cleanServices
+  untilQuiet
+  liftEffect do
+    ords <- rows world.orders
+    bankSt <- Ref.read world.bank
+    mailSt <- Ref.read world.mail
+    c <- inventoryCount world "lp-1"
+    pure
+      ( Array.length ords == 1
+          && Map.size bankSt.ordersById == 1
+          && Array.length bankSt.charges == 1
+          && Array.any (\o -> o.state == Paid) ords
+          && Array.any (\e -> e.kind == OrderConfirmedEmail) mailSt.sentOrderEmails
+          && c == { stock: 0, reserved: 0, sold: 1 }
+      )
+
+-- | 23. Lost HTTP response from BOG during `requestRefund` while the server stays alive:
+-- |     order stays in `RefundWanted`, BOG may have already completed the refund, and the
+-- |     next cron tick checks status first and confirms the refund once without double-refunding.
+lostBankRefundAnswerPaysRefundOnce :: EveryOrder
+lostBankRefundAnswerPaysRefundOnce = everyOrder do
+  world <- newWorld
+    ( (defaultWorldConfig [ recordProduct 1 ])
+        { bankCreateBehaviour = BankCreateOk (ReceiptPaid paidReport)
+        , bankRefundBehaviour = BankRefundCompleteSync
+        }
+    )
+  always "stock conserved on lost bank refund answer" do
+    c <- inventoryCount world "lp-1"
+    pure (c.stock >= 0 && c.stock + c.reserved + c.sold == 1)
+  bankProc <- newProcess "bog-refund"
+  let cleanServices = servicesOf world
+  let lossyServices = servicesWithLossyBank world bankProc
+  res <- checkoutWithRetries cleanServices 1 (buyReq "browser-a" "a@example.com")
+  case res of
+    Right (RedirectToBank { order }) -> do
+      _ <- reconcileOrder cleanServices order.id
+      _ <- adminCancel cleanServices { orderId: order.id, restock: true }
+      _ <- advanceRefunds lossyServices
+      untilQuiet
+      _ <- advanceRefunds cleanServices
+      _ <- advanceRefunds cleanServices
+      _ <- flushOutbox cleanServices
+      untilQuiet
+      liftEffect do
+        ords <- rows world.orders
+        bankSt <- Ref.read world.bank
+        mailSt <- Ref.read world.mail
+        c <- inventoryCount world "lp-1"
+        pure
+          ( Array.any
+              (\o -> o.id == order.id && o.state == OrderRefund { reason: AdminCancelled { restock: true }, state: RefundDone })
+              ords
+              && Array.length bankSt.refundsPaid == 1
+              && Array.any (\e -> e.kind == OrderRefundedEmail) mailSt.sentOrderEmails
+              && c == { stock: 1, reserved: 0, sold: 0 }
+          )
     _ -> pure false

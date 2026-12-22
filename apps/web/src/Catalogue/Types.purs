@@ -5,7 +5,8 @@ module Catalogue.Types
   ) where
 
 type RecordSummary =
-  { slug :: String
+  { id :: String
+  , slug :: String
   , artist :: String
   , title :: String
   , label :: String
@@ -14,7 +15,8 @@ type RecordSummary =
   }
 
 type RecordDetail =
-  { slug :: String
+  { id :: String
+  , slug :: String
   , artist :: String
   , title :: String
   , label :: String

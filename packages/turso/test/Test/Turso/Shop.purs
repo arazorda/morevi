@@ -444,6 +444,23 @@ spec db = before_ (resetShopTables db) $ describe "Turso.Shop" do
 
       checkout services (defaultCheckoutReq "br-1" "p-price" 7000) >>= shouldEqual (Left CheckoutPriceChanged)
       checkout services (defaultCheckoutReq "br-2" "p-nonexistent" 7500) >>= shouldEqual (Left CheckoutProductUnavailable)
+
+      -- Draft (non-active) products must also be rejected as unavailable without touching stock.
+      (shopQueries db).upsertProduct
+        { id: "p-draft"
+        , slug: "slug-p-draft"
+        , artist: "Draft Artist"
+        , title: "Draft LP"
+        , label: "Draft Label"
+        , priceTetri: 7500
+        , stock: 2
+        , descriptionKa: "დრაფტი"
+        , descriptionEn: "Draft"
+        , status: "draft"
+        }
+      checkout services (defaultCheckoutReq "br-draft" "p-draft" 7500) >>= shouldEqual (Left CheckoutProductUnavailable)
+      getProductStock db "p-draft" >>= shouldEqual 2
+
       checkout services
         { browserId: "br-3"
         , customerEmail: "buyer@morevi.ge"
@@ -924,7 +941,7 @@ spec db = before_ (resetShopTables db) $ describe "Turso.Shop" do
       sq.deleteSessionByTokenHash "hash-tok-1"
       sq.findSessionByTokenHash { tokenHash: "hash-tok-1", now: startTs } >>= shouldEqual Nothing
 
-      -- listAdminAlertsOverview: ord1 is unpaid (stuck), add an alert + failed outbox on ord2.
+      -- listAdminAlertsOverview: ord1 is freshly unpaid (<20m old, NOT stuck yet); add an alert + failed outbox on ord2.
       liftEffect (Ref.write true env.failOrderEmails)
       advanceClock env (Time.minutes 1.0)
       ord2 <- checkout services (defaultCheckoutReq "br-q2" "p-q1" 4200) >>= case _ of
@@ -939,9 +956,53 @@ spec db = before_ (resetShopTables db) $ describe "Turso.Shop" do
       -- Fail outbox 4 more times so it reaches 5 attempts & latches EmailFailedAlert.
       for_ (Array.range 1 4) \_ -> void (flushOutbox services)
 
-      overview <- sq.listAdminAlertsOverview
-      overview.alerts `shouldSatisfy` \xs -> Array.any (\a -> a.orderId == ord2.id && a.kind == EmailFailedAlert) xs
-      overview.failedOutbox `shouldSatisfy` \xs -> Array.any (\e -> e.orderId == ord2.id) xs
-      -- Both ord2 (newer, email_failed alert) and ord1 (older, unpaid stuck) appear newest first.
-      map _.id overview.stuckOrders `shouldEqual` [ ord2.id, ord1.id ]
-      isJust (Array.head overview.alerts) `shouldEqual` true
+      -- At +1 min, ord1 is NOT stuck yet (under 20 min threshold), only alerted ord2 appears.
+      nowEarly <- liftEffect (Ref.read env.clock)
+      overviewEarly <- sq.listAdminAlertsOverview nowEarly
+      overviewEarly.alerts `shouldSatisfy` \xs -> Array.any (\a -> a.orderId == ord2.id && a.kind == EmailFailedAlert) xs
+      overviewEarly.failedOutbox `shouldSatisfy` \xs -> Array.any (\e -> e.orderId == ord2.id) xs
+      map _.id overviewEarly.stuckOrders `shouldEqual` [ ord2.id ]
+
+      -- At +21 min, unpaid ord1 crosses the 20-minute stuck cutoff and now appears too.
+      let nowLate = Time.addDuration startTs (Time.minutes 21.0)
+      overviewLate <- sq.listAdminAlertsOverview nowLate
+      map _.id overviewLate.stuckOrders `shouldEqual` [ ord2.id, ord1.id ]
+      isJust (Array.head overviewLate.alerts) `shouldEqual` true
+
+      -- pruneExpiredAuth removes expired sessions and out-of-window expired login codes while
+      -- preserving active sessions and recent login codes inside the rate-limit window.
+      let keepSessExp = Time.addDuration nowLate (Time.hours 1.0)
+      sq.createSession
+        { id: "sess-expired"
+        , tokenHash: "hash-expired"
+        , email: "old@morevi.ge"
+        , createdAt: startTs
+        , expiresAt: Time.addDuration startTs (Time.minutes 5.0)
+        }
+      sq.createSession
+        { id: "sess-active"
+        , tokenHash: "hash-active"
+        , email: "active@morevi.ge"
+        , createdAt: nowLate
+        , expiresAt: keepSessExp
+        }
+      _ <- services.db.createLoginCode
+        { id: "otp-old"
+        , email: "prune@morevi.ge"
+        , codeHash: "hash-old"
+        , createdAt: startTs
+        , expiresAt: Time.addDuration startTs (Time.minutes 10.0)
+        , rateLimitWindowStart: Time.addDuration startTs (Time.minutes (-10.0))
+        }
+      _ <- services.db.createLoginCode
+        { id: "otp-recent"
+        , email: "prune@morevi.ge"
+        , codeHash: "hash-recent"
+        , createdAt: nowLate
+        , expiresAt: Time.addDuration nowLate (Time.minutes 10.0)
+        , rateLimitWindowStart: Time.addDuration nowLate (Time.minutes (-10.0))
+        }
+      pruned <- sq.pruneExpiredAuth nowLate
+      pruned `shouldEqual` { deletedSessions: 1, deletedLoginCodes: 1 }
+      sq.findSessionByTokenHash { tokenHash: "hash-active", now: nowLate }
+        >>= map _.id >>> shouldEqual (Just "sess-active")

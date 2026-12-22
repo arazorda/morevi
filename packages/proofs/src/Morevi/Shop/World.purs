@@ -18,6 +18,7 @@ module Morevi.Shop.World
   , setMailFails
   , servicesOf
   , servicesWithLostDbAnswers
+  , servicesWithLossyBank
   ) where
 
 import Prelude
@@ -31,9 +32,9 @@ import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Traversable (for_)
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
-import Effect.Aff (Aff, throwError)
+import Effect.Aff (Aff, attempt, throwError)
 import Effect.Class (liftEffect)
-import Effect.Exception (error)
+import Effect.Exception (error, message)
 import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import Morevi.Cart (ProductId, ProductSnapshot)
@@ -85,6 +86,7 @@ import Morevi.Shop.Types
 import Morevi.Time (Duration, Timestamp(..))
 import Morevi.Time as Time
 import Proof.Concurrent (anyTime)
+import Proof.Network (Process, request)
 import Proof.Turso
   ( Batch
   , Database
@@ -362,6 +364,28 @@ servicesOf world = servicesWithDb world world.db
 
 servicesWithLostDbAnswers :: World -> Services
 servicesWithLostDbAnswers world = servicesWithDb world (mayLoseAnswers world.db)
+
+-- | Services where `bank.createOrder` and `bank.requestRefund` traverse `Proof.Network.request`
+-- | to a separate `bank` process, so HTTP answers can be lost while BOG still processes the call.
+servicesWithLossyBank :: World -> Process -> Services
+servicesWithLossyBank world bankProc =
+  let
+    base = servicesOf world
+
+    lossyBank :: BankService
+    lossyBank =
+      base.bank
+        { createOrder = \req ->
+            attempt (request bankProc ("bank.createOrder " <> req.idempotencyKey) (base.bank.createOrder req)) <#> case _ of
+              Right res -> res
+              Left err -> Left (BankCreateTransientError (message err))
+        , requestRefund = \req ->
+            attempt (request bankProc ("bank.requestRefund " <> req.idempotencyKey) (base.bank.requestRefund req)) <#> case _ of
+              Right res -> res
+              Left err -> Left (BankRefundTransientError (message err))
+        }
+  in
+    base { bank = lossyBank }
 
 servicesWithDb :: World -> Database -> Services
 servicesWithDb world db =

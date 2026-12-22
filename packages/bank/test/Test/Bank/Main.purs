@@ -456,6 +456,7 @@ spec = do
           , { key: "refund_requested", expected: RefundRequested }
           , { key: "refunded", expected: Refunded }
           , { key: "refunded_partially", expected: RefundedPartially }
+          , { key: "refund_refused", expected: OrderRefundRefused }
           , { key: "chargeback_pending", expected: UnknownStatus "chargeback_pending" }
           ]
       statusKeyRef <- liftEffect (Ref.new "completed")

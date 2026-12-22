@@ -26,6 +26,7 @@ import Effect.Aff (Aff, throwError)
 import Effect.Exception (error)
 import TanStack.Start (ServerM, getServerEnv, requireServerEnv)
 import Turso (Database, Violation(..), execute, query, read, toValue, write)
+import Turso.Migrations (migrate)
 
 type TursoVerification =
   { foreignKeysPragma :: Int
@@ -57,72 +58,60 @@ getDatabase = do
   authToken <- fromMaybe "" <$> getServerEnv "TURSO_AUTH_TOKEN"
   pure { url, authToken }
 
--- | Idempotent schema creation and sample catalogue seed for the Phase 0b skeleton.
+-- | Idempotent schema migration and sample catalogue seed on the real `products` + `products_fts` tables.
 ensureSkeletonSchema :: Database -> Aff Unit
 ensureSkeletonSchema db = do
+  migrate db
   res <- write db $ sequence $ map (flip execute [])
-    [ """CREATE TABLE IF NOT EXISTS skeleton_records (
-        slug TEXT PRIMARY KEY,
-        artist TEXT NOT NULL,
-        title TEXT NOT NULL,
-        label TEXT NOT NULL,
-        price_tetri INTEGER NOT NULL CHECK (price_tetri >= 0),
-        stock INTEGER NOT NULL CHECK (stock >= 0),
-        description_ka TEXT NOT NULL,
-        description_en TEXT NOT NULL
-      ) STRICT"""
-    , """CREATE VIRTUAL TABLE IF NOT EXISTS skeleton_records_fts USING fts5(
-        slug UNINDEXED,
-        artist,
-        title,
-        label,
-        tokenize='unicode61 remove_diacritics 2'
-      )"""
-    , """CREATE TABLE IF NOT EXISTS skeleton_cron_runs (
+    [ """CREATE TABLE IF NOT EXISTS skeleton_cron_runs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         note TEXT NOT NULL
       ) STRICT"""
-    , """INSERT OR IGNORE INTO skeleton_records
-        (slug, artist, title, label, price_tetri, stock, description_ka, description_en)
+    , """INSERT OR IGNORE INTO products
+        (id, slug, artist, title, label, price_tetri, stock, description_ka, description_en, status, created_at, updated_at)
         VALUES
-        ('bjork-homogenic', 'Björk', 'Homogenic', 'One Little Indian', 12500, 2,
+        ('bjork-homogenic', 'bjork-homogenic', 'Björk', 'Homogenic', 'One Little Indian', 12500, 2,
          '1997 წლის ისლანდიური ელექტრონიკის კლასიკა 180გ ვინილზე.',
-         '1997 Icelandic electronic classic on 180g vinyl.'),
-        ('georgian-vinyl-demo', 'ანსამბლი ორერა', 'ქართული ფირფიტა', 'მელოდია', 9500, 1,
+         '1997 Icelandic electronic classic on 180g vinyl.',
+         'active',
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000),
+        ('georgian-vinyl-demo', 'georgian-vinyl-demo', 'ანსამბლი ორერა', 'ქართული ფირფიტა', 'მელოდია', 9500, 1,
          'ქართული სტუდიური ჩანაწერი FTS5 და ორენოვანი როუტინგის შესამოწმებლად.',
-         'Georgian studio pressing for verifying FTS5 search and bilingual routing.')"""
-    , "DELETE FROM skeleton_records_fts"
-    , """INSERT INTO skeleton_records_fts (slug, artist, title, label)
-        SELECT slug, artist, title, label FROM skeleton_records"""
+         'Georgian studio pressing for verifying FTS5 search and bilingual routing.',
+         'active',
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+         CAST(strftime('%s', 'now') AS INTEGER) * 1000)"""
     ]
   case res of
-    Left v -> throwError (error ("Failed to initialize skeleton schema: " <> show v))
+    Left v -> throwError (error ("Failed to initialize catalogue schema: " <> show v))
     Right _ -> pure unit
 
 listRecords :: Database -> Aff (Array RecordSummary)
 listRecords db = read db $ query
-  """SELECT slug, artist, title, label, price_tetri AS priceTetri, stock
-     FROM skeleton_records
+  """SELECT id, slug, artist, title, label, price_tetri AS priceTetri, stock
+     FROM products
+     WHERE status = 'active'
      ORDER BY slug"""
   []
 
 findRecordBySlug :: Database -> String -> Aff (Maybe RecordDetail)
 findRecordBySlug db slug = head <$> read db
   ( query
-      """SELECT slug, artist, title, label, price_tetri AS priceTetri, stock,
+      """SELECT id, slug, artist, title, label, price_tetri AS priceTetri, stock,
                 description_ka AS descriptionKa, description_en AS descriptionEn
-         FROM skeleton_records
-         WHERE slug = ?"""
+         FROM products
+         WHERE slug = ? AND status = 'active'"""
       [ toValue slug ]
   )
 
 searchRecordsFts :: Database -> String -> Aff (Array RecordSummary)
 searchRecordsFts db term = read db $ query
-  """SELECT r.slug, r.artist, r.title, r.label, r.price_tetri AS priceTetri, r.stock
-     FROM skeleton_records_fts f
-     JOIN skeleton_records r ON r.slug = f.slug
-     WHERE skeleton_records_fts MATCH ?
-     ORDER BY r.slug"""
+  """SELECT p.id, p.slug, p.artist, p.title, p.label, p.price_tetri AS priceTetri, p.stock
+     FROM products_fts f
+     JOIN products p ON p.rowid = f.rowid
+     WHERE products_fts MATCH ? AND p.status = 'active'
+     ORDER BY p.slug"""
   [ toValue term ]
 
 -- | Verifies `PRAGMA foreign_keys` enforcement and FTS5 diacritic/Georgian search against
@@ -173,9 +162,9 @@ runTursoVerification db = do
 readTursoStatus :: Database -> Aff TursoReadStatus
 readTursoStatus db = read db ado
   pragmaRows <- (query "PRAGMA foreign_keys" [] :: _ (Array { foreign_keys :: Int }))
-  countRows <- (query "SELECT COUNT(*) AS total FROM skeleton_records" [] :: _ (Array { total :: Int }))
-  bjorkRows <- (query "SELECT slug FROM skeleton_records_fts WHERE skeleton_records_fts MATCH ?" [ toValue "bjor*" ] :: _ (Array { slug :: String }))
-  kaRows <- (query "SELECT slug FROM skeleton_records_fts WHERE skeleton_records_fts MATCH ?" [ toValue "ქართული" ] :: _ (Array { slug :: String }))
+  countRows <- (query "SELECT COUNT(*) AS total FROM products WHERE status = 'active'" [] :: _ (Array { total :: Int }))
+  bjorkRows <- (query "SELECT p.slug FROM products_fts f JOIN products p ON p.rowid = f.rowid WHERE products_fts MATCH ? AND p.status = 'active'" [ toValue "bjor*" ] :: _ (Array { slug :: String }))
+  kaRows <- (query "SELECT p.slug FROM products_fts f JOIN products p ON p.rowid = f.rowid WHERE products_fts MATCH ? AND p.status = 'active'" [ toValue "ქართული" ] :: _ (Array { slug :: String }))
   in
     { foreignKeysPragma: fromMaybe 0 (_.foreign_keys <$> head pragmaRows)
     , recordCount: fromMaybe 0 (_.total <$> head countRows)

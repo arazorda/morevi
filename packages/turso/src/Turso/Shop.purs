@@ -47,9 +47,10 @@ import Morevi.Shop.Types
   , OutboxItem
   , ReserveBatchError(..)
   , SoldInShopBatchResult(..)
+  , loginCodeRateLimitWindow
   , unpaidBrowserIdOf
   )
-import Morevi.Time (Timestamp(..), isExpired, otpMaxAttempts, outboxLeaseUntil, toEpochMs)
+import Morevi.Time (Timestamp(..), isExpired, minutes, otpMaxAttempts, outboxLeaseUntil, toEpochMs, toMilliseconds)
 import Turso (Batch, Database, Value, Violation(..), Write, execute, executeReturning, query, read, toValue, write)
 
 type ShopQueries =
@@ -60,7 +61,8 @@ type ShopQueries =
   , findSessionByTokenHash :: { tokenHash :: String, now :: Timestamp } -> Aff (Maybe { id :: String, email :: String, isAdmin :: Boolean, expiresAt :: Timestamp })
   , deleteSessionByTokenHash :: String -> Aff Unit
   , isAdminEmail :: String -> Aff Boolean
-  , listAdminAlertsOverview :: Aff { alerts :: Array AlertRecord, failedOutbox :: Array OutboxItem, stuckOrders :: Array OrderRecord }
+  , listAdminAlertsOverview :: Timestamp -> Aff { alerts :: Array AlertRecord, failedOutbox :: Array OutboxItem, stuckOrders :: Array OrderRecord }
+  , pruneExpiredAuth :: Timestamp -> Aff { deletedSessions :: Int, deletedLoginCodes :: Int }
   , upsertProduct :: { id :: String, slug :: String, artist :: String, title :: String, label :: String, priceTetri :: Int, stock :: Int, descriptionKa :: String, descriptionEn :: String, status :: String } -> Aff Unit
   , addAdminEmail :: String -> Aff Unit
   }
@@ -200,8 +202,15 @@ databaseService db =
             *> traverse_
               ( \line ->
                   execute
-                    """INSERT INTO order_lines (order_id, product_id, unit_price_tetri, current_price_tetri, quantity)
-                    VALUES (?1, ?2, ?3, COALESCE((SELECT price_tetri FROM products WHERE id = ?2), ?3), ?4)"""
+                    """INSERT INTO order_lines (order_id, product_id, unit_price_tetri, current_price_tetri, product_status, quantity)
+                    VALUES (
+                      ?1,
+                      ?2,
+                      ?3,
+                      COALESCE((SELECT price_tetri FROM products WHERE id = ?2), ?3),
+                      COALESCE((SELECT status FROM products WHERE id = ?2), 'active'),
+                      ?4
+                    )"""
                     [ toValue newOrder.id
                     , toValue line.productId
                     , toValue (toTetri line.unitPrice)
@@ -221,6 +230,7 @@ databaseService db =
         Left (Unique "orders.unpaid_browser_id") -> pure (Left UniqueUnpaidBrowser)
         Left (Unique "orders.id") -> pure (Left UniqueOrderId)
         Left ForeignKey -> pure (Left ProductMissing)
+        Left (Check "product_active") -> pure (Left ProductMissing)
         Left (Check "price_unchanged") -> pure (Left PriceMismatch)
         Left (Check "stock_non_negative") -> pure (Left InsufficientStock)
         Left other -> throwError (error ("reserveOrder unexpected violation: " <> show other))
@@ -840,10 +850,11 @@ shopQueries db =
         )
       pure (not (Array.null rows))
 
-  , listAdminAlertsOverview: do
+  , listAdminAlertsOverview: \now -> do
       let
+        stuckCutoffMs = toEpochMs now - toMilliseconds (minutes 20.0)
         stuckPredicate =
-          """state IN ('awaiting_bank_order', 'awaiting_payment')
+          """(state IN ('awaiting_bank_order', 'awaiting_payment') AND created_at <= ?1)
              OR (state = 'refund' AND refund_state = 'refused')
              OR alert_refund_refused = 1
              OR alert_email_failed = 1
@@ -873,7 +884,7 @@ shopQueries db =
             ( "SELECT " <> orderSelectColumns <> " FROM orders WHERE " <> stuckPredicate
                 <> " ORDER BY created_at DESC, id DESC"
             )
-            []
+            [ toValue stuckCutoffMs ]
             :: _ (Array OrderRow)
         stuckLineRows <-
           query
@@ -881,13 +892,26 @@ shopQueries db =
                 <> stuckPredicate
                 <> ") ORDER BY rowid ASC"
             )
-            []
+            [ toValue stuckCutoffMs ]
             :: _ (Array OrderLineRow)
         in { alertRows, failedOutboxRows, stuckOrderRows, stuckLineRows }
       alerts <- decodeOrThrow (traverse decodeAlertJoinedRow alertRows)
       failedOutbox <- decodeOrThrow (traverse decodeOutboxJoinedRow failedOutboxRows)
       stuckOrders <- decodeOrderList { orders: stuckOrderRows, lines: stuckLineRows }
       pure { alerts, failedOutbox, stuckOrders }
+
+  , pruneExpiredAuth: \now -> do
+      let
+        nowMs = toEpochMs now
+        rateWindowStartMs = nowMs - toMilliseconds loginCodeRateLimitWindow
+      mustWrite db "pruneExpiredAuth" ado
+        deletedSessions <- execute
+          "DELETE FROM sessions WHERE expires_at <= ?1"
+          [ toValue nowMs ]
+        deletedLoginCodes <- execute
+          "DELETE FROM login_codes WHERE expires_at <= ?1 AND created_at < ?2"
+          [ toValue nowMs, toValue rateWindowStartMs ]
+        in { deletedSessions, deletedLoginCodes }
 
   , upsertProduct: \p ->
       void $ mustWrite db ("upsertProduct " <> p.id)

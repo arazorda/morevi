@@ -23,7 +23,7 @@ import Bank as Bank
 import Data.ArrayBuffer.Types (Uint8Array)
 import Data.Either (Either(..))
 import Data.Int (toNumber)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
 import Data.Traversable (traverse)
 import Effect (Effect)
@@ -58,6 +58,7 @@ import Morevi.Shop
   , adminCancel
   , adminMarkPickedUp
   , adminSoldInShop
+  , advanceOrderRefund
   , checkout
   , flushAlerts
   , flushOutbox
@@ -247,23 +248,41 @@ handleBankCallback env { signature, rawBody } =
                 , status: "ignored"
                 , bankOrderId: payload.orderId
                 }
-            Just order -> do
-              { result, order: updated, emailEnqueued } <- reconcileOrderCore env.services order
-              liftEffect $ env.scheduleWaitUntil do
-                when emailEnqueued (void (attempt (flushOutbox env.services)))
-                void (attempt (flushAlerts env.services))
-              pure $ noStore $ jsonResponse StatusOK
-                { ok: true
-                , status: reconcileStatusCode result
-                , orderId: updated.id
-                , orderNumber: updated.orderNumber
-                , state: orderStateCode updated.state
-                }
+            Just order -> case order.state of
+              OrderRefund { state: RefundWanted } -> handleRefundCallback order
+              OrderRefund { state: RefundRequested } -> handleRefundCallback order
+              _ -> do
+                { result, order: updated, emailEnqueued } <- reconcileOrderCore env.services order
+                liftEffect $ env.scheduleWaitUntil do
+                  when emailEnqueued (void (attempt (flushOutbox env.services)))
+                  void (attempt (flushAlerts env.services))
+                pure $ noStore $ jsonResponse StatusOK
+                  { ok: true
+                  , status: reconcileStatusCode result
+                  , orderId: updated.id
+                  , orderNumber: updated.orderNumber
+                  , state: orderStateCode updated.state
+                  }
     _ ->
       pure $ noStore $ jsonResponse StatusServiceUnavailable
         { ok: false
         , error: "bank_public_key_not_configured"
         }
+  where
+  handleRefundCallback :: OrderRecord -> Aff ApiResponse
+  handleRefundCallback order = do
+    advanced <- advanceOrderRefund env.services order
+    latest <- fromMaybe order <$> env.services.db.findOrderById order.id
+    liftEffect $ env.scheduleWaitUntil do
+      when advanced (void (attempt (flushOutbox env.services)))
+      void (attempt (flushAlerts env.services))
+    pure $ noStore $ jsonResponse StatusOK
+      { ok: true
+      , status: if advanced then "refund_updated" else "unchanged"
+      , orderId: latest.id
+      , orderNumber: latest.orderNumber
+      , state: orderStateCode latest.state
+      }
 
 -- | `GET /api/orders/$token` (supports `?reconcile=1` for BOG return page).
 handleGetOrder
@@ -416,9 +435,14 @@ handleAuthLogout env { cookieHeader } = do
     $ appendApiResponseHeader "set-cookie" (clearSessionSetCookie { secure: env.secureCookies })
     $ jsonResponse StatusOK { ok: true }
 
--- | Runs the periodic shop maintenance tick inline (for `/api/cron`).
+-- | Runs the periodic shop maintenance tick inline (for `/api/cron`) and prunes expired
+-- | sessions and out-of-window login codes best-effort.
 handleShopCronTick :: ShopApiEnv -> Aff CronSummary
-handleShopCronTick env = runCronTick env.services
+handleShopCronTick env = do
+  summary <- runCronTick env.services
+  now <- env.services.clock.now
+  void (attempt (env.queries.pruneExpiredAuth now))
+  pure summary
 
 -- | `POST /api/admin/orders/$id/ready`
 -- | Transitions `Paid -> Ready` and enqueues `OrderReadyEmail` in one atomic batch, then
@@ -523,7 +547,8 @@ handleAdminAlerts
   -> Aff ApiResponse
 handleAdminAlerts env { cookieHeader, authHeader } =
   withAdminGuard env { cookieHeader, authHeader } do
-    overview <- env.queries.listAdminAlertsOverview
+    now <- env.services.clock.now
+    overview <- env.queries.listAdminAlertsOverview now
     pure $ noStore $ jsonResponse StatusOK
       { ok: true
       , alerts: map serializeAlert overview.alerts

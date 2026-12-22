@@ -10,11 +10,13 @@ module Server.Cache
 
 import Prelude
 
+import Control.Parallel (parOneOf)
 import Data.Array (drop, null, take)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
-import Effect.Aff (Aff, message, try)
+import Data.Time.Duration (Milliseconds(..))
+import Effect.Aff (Aff, delay, message, try)
 import Effect.Aff.Class (liftAff)
 import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
@@ -116,19 +118,30 @@ sendBatches url token target allTags = go { ok: true, status: 200, tags: allTags
   go acc remaining = case take 1 remaining of
     [ batch ] -> do
       let body = JSON.writeJSON { tags: batch, target }
-      attempted <- try do
-        response <- fetch url
-          { method: POST
-          , headers:
-              { "Authorization": "Bearer " <> token
-              , "Content-Type": "application/json"
+      attempted <- parOneOf
+        [ Just <$> try do
+            response <- fetch url
+              { method: POST
+              , headers:
+                  { "Authorization": "Bearer " <> token
+                  , "Content-Type": "application/json"
+                  }
+              , body
               }
-          , body
-          }
-        text <- response.text
-        pure { status: response.status, text }
+            text <- response.text
+            pure { status: response.status, text }
+        , Nothing <$ delay (Milliseconds 3000.0)
+        ]
       case attempted of
-        Left err ->
+        Nothing ->
+          pure
+            { ok: false
+            , status: 0
+            , tags: allTags
+            , skipped: false
+            , detail: "Vercel cache invalidation request timed out"
+            }
+        Just (Left err) ->
           pure
             { ok: false
             , status: 0
@@ -136,7 +149,7 @@ sendBatches url token target allTags = go { ok: true, status: 200, tags: allTags
             , skipped: false
             , detail: message err
             }
-        Right { status, text } ->
+        Just (Right { status, text }) ->
           let
             ok = status >= 200 && status < 300
             detail = if text == "" then "ok" else text

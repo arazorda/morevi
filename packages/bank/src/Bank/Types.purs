@@ -101,6 +101,7 @@ data OrderStatus
   | RefundRequested
   | Refunded
   | RefundedPartially
+  | OrderRefundRefused
   | UnknownStatus String
 
 derive instance Eq OrderStatus
@@ -114,6 +115,7 @@ instance Show OrderStatus where
     RefundRequested -> "RefundRequested"
     Refunded -> "Refunded"
     RefundedPartially -> "RefundedPartially"
+    OrderRefundRefused -> "OrderRefundRefused"
     UnknownStatus s -> "(UnknownStatus " <> show s <> ")"
 
 parseOrderStatus :: String -> OrderStatus
@@ -125,6 +127,7 @@ parseOrderStatus = case _ of
   "refund_requested" -> RefundRequested
   "refunded" -> Refunded
   "refunded_partially" -> RefundedPartially
+  "refund_refused" -> OrderRefundRefused
   other -> UnknownStatus other
 
 type RedirectUrls =

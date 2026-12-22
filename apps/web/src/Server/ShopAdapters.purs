@@ -34,7 +34,7 @@ import Effect.Class (liftEffect)
 import Effect.Now as Now
 import Fetch (fetch)
 import Mail as Mail
-import Morevi.Language (Language(..))
+import Morevi.Language (Bilingual, Language(..))
 import Morevi.Language as Language
 import Morevi.Money (Money(..))
 import Morevi.Money as Money
@@ -59,8 +59,9 @@ import Yoga.JSON as JSON
 
 type BankAdapterConfig =
   { client :: Bank.BankClient
+  , shopBaseUrl :: String
   , callbackUrl :: String
-  , redirectUrls :: Bank.RedirectUrls
+  , redirectUrls :: Maybe Bank.RedirectUrls
   , ttlMinutes :: Maybe Int
   }
 
@@ -69,6 +70,8 @@ bankServiceFromClient :: BankAdapterConfig -> BankService
 bankServiceFromClient config =
   { createOrder: \input -> do
       let
+        orderReturnUrls = buildReturnUrls config input.language input.accessToken
+
         req :: Bank.CreateOrderRequest
         req =
           { idempotencyKey: input.idempotencyKey
@@ -76,7 +79,7 @@ bankServiceFromClient config =
           , externalOrderId: input.externalOrderId
           , ttlMinutes: fromMaybe 15 config.ttlMinutes
           , callbackUrl: config.callbackUrl
-          , redirectUrls: config.redirectUrls
+          , redirectUrls: orderReturnUrls
           , totalAmount: Bank.Tetri (Money.toTetri input.total)
           , basket: map toBasketItem input.lines
           }
@@ -141,6 +144,7 @@ bankServiceFromClient config =
     Bank.RefundRequested -> Right ReceiptRefundRequested
     Bank.Refunded -> Right ReceiptRefunded
     Bank.RefundedPartially -> Left (BankStatusTransientError "Unexpected partial refund status from BOG")
+    Bank.OrderRefundRefused -> Right ReceiptRefundRefused
     Bank.Created -> Right ReceiptPending
     Bank.Processing -> Right ReceiptPending
     Bank.UnknownStatus raw -> case String.toLower (String.trim raw) of
@@ -148,14 +152,35 @@ bankServiceFromClient config =
       "partial_completed" -> Right ReceiptPending
       "refund_requested_partial" -> Right ReceiptRefundRequested
       "refunded_partial" -> Left (BankStatusTransientError "Unexpected partial refund status from BOG")
-      "refund_refused" -> Right ReceiptRefundRefused
       other -> Left (BankStatusTransientError ("Unknown BOG receipt status: " <> other))
+
+  buildReturnUrls :: BankAdapterConfig -> Language -> String -> Bank.RedirectUrls
+  buildReturnUrls cfg lang accessToken = case cfg.redirectUrls of
+    Just custom ->
+      { success: appendTokenQuery custom.success accessToken
+      , fail: appendTokenQuery custom.fail accessToken
+      }
+    Nothing ->
+      let
+        base = stripTrailingSlash cfg.shopBaseUrl <> Language.pathPrefix lang <> "/orders/" <> accessToken
+      in
+        { success: base <> "?reconcile=1&status=success"
+        , fail: base <> "?reconcile=1&status=fail"
+        }
+
+  appendTokenQuery :: String -> String -> String
+  appendTokenQuery url token =
+    let
+      sep = if String.contains (String.Pattern "?") url then "&" else "?"
+    in
+      url <> sep <> "token=" <> token <> "&reconcile=1"
 
 type MailAdapterConfig =
   { client :: Mail.MailClient
   , shopBaseUrl :: String
   , shopAlertEmails :: Array String
   , alertWebhookUrl :: Maybe String
+  , pickupNote :: Maybe (Bilingual String)
   , findOrderEmailContext :: String -> Aff (Maybe OrderEmailContext)
   }
 
@@ -182,7 +207,7 @@ mailServiceFromClient config =
                     , items: ctx.items
                     , total: ctx.total
                     , orderUrl
-                    , pickupNote: Nothing
+                    , pickupNote: config.pickupNote
                     }
                 )
         OrderReadyEmail ->
@@ -192,7 +217,7 @@ mailServiceFromClient config =
                     { language: email.language
                     , orderNumber: email.orderNumber
                     , orderUrl
-                    , pickupNote: Nothing
+                    , pickupNote: config.pickupNote
                     }
                 )
             )

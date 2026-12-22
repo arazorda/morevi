@@ -161,8 +161,9 @@ createHarness cfg = do
       )
     bankService = bankServiceFromClient
       { client: bankClient
+      , shopBaseUrl: cfg.shopBaseUrl
       , callbackUrl: cfg.bogCallbackUrl
-      , redirectUrls: { success: cfg.bogSuccessUrl, fail: cfg.bogFailUrl }
+      , redirectUrls: Nothing
       , ttlMinutes: Just 15
       }
     mailService = mailServiceFromClient
@@ -170,6 +171,7 @@ createHarness cfg = do
       , shopBaseUrl: cfg.shopBaseUrl
       , shopAlertEmails: cfg.shopAlertEmails
       , alertWebhookUrl: toMaybe cfg.alertWebhookUrl
+      , pickupNote: Nothing
       , findOrderEmailContext: shop.queries.findOrderEmailContext
       }
     clockService =

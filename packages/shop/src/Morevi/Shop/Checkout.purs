@@ -145,6 +145,7 @@ ensureBankOrder services order resumed = case order.state of
     bankResult <- services.bank.createOrder
       { idempotencyKey: order.bankIdempotencyKey
       , externalOrderId: order.orderNumber
+      , accessToken: order.accessToken
       , language: order.language
       , total: order.total
       , lines: order.lines
