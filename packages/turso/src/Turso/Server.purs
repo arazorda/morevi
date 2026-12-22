@@ -5,7 +5,7 @@ module Turso.Server (Mode(..), send) where
 import Prelude
 
 import Effect (Effect)
-import Effect.Aff (Aff, bracket)
+import Effect.Aff (Aff, bracket, try)
 import Effect.Class (liftEffect)
 import Foreign (Foreign)
 import JS.Npm (Promise)
@@ -21,7 +21,7 @@ send :: { url :: String, authToken :: String } -> Mode -> Array { sql :: String,
 send database mode statements =
   bracket
     (liftEffect (prepare database mode statements))
-    (\{ close } -> fromNpm close)
+    (\{ close } -> void (try (fromNpm close)))
     (\{ run } -> fromNpm run)
 
 prepare
