@@ -2,4 +2,8 @@ package:
   name: morevi-core
   description: The rules of the shop, without any effects
   dependencies:
+    - arrays
+    - either
+    - maybe
     - prelude
+    - strings

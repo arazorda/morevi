@@ -5,7 +5,11 @@
         "path": "packages/core",
         "core": {
           "dependencies": [
-            "prelude"
+            "arrays",
+            "either",
+            "maybe",
+            "prelude",
+            "strings"
           ]
         },
         "test": {
@@ -16,9 +20,12 @@
         "path": "packages/proofs",
         "core": {
           "dependencies": [
+            "arrays",
+            "maybe",
             "morevi-core",
             "prelude",
-            "prove"
+            "prove",
+            "strings"
           ]
         },
         "test": {
