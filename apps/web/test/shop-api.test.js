@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { connect as tursoConnect } from "@tursodatabase/serverless";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(__dirname, "..");
@@ -1033,6 +1037,9 @@ describe("Phase 3 Nitro Vercel build: route mounting & zero browser bundle leaka
       "Server.ShopRuntime",
       "Server.ShopQueries",
       "Server.AuthCookie",
+      "Turso.Shop",
+      "Turso.Migrations",
+      "Turso.MigrateMain",
       "Bank.Server",
       "Mail.Server",
       "Morevi.Shop",
@@ -1073,19 +1080,367 @@ describe("Phase 3 Nitro Vercel build: route mounting & zero browser bundle leaka
       { method: "GET", path: "/api/admin/alerts" },
     ];
 
-    for (const r of routes) {
-      const res = await serverHandler.fetch(
-        new Request(`http://localhost:3000${r.path}`, {
-          method: r.method,
-          headers: r.method === "POST" ? { "content-type": "application/json" } : {},
-          body: r.method === "POST" ? "{}" : undefined,
+    const prevTursoUrl = process.env.TURSO_DATABASE_URL;
+    delete process.env.TURSO_DATABASE_URL;
+    try {
+      for (const r of routes) {
+        const res = await serverHandler.fetch(
+          new Request(`http://localhost:3000${r.path}`, {
+            method: r.method,
+            headers: r.method === "POST" ? { "content-type": "application/json" } : {},
+            body: r.method === "POST" ? "{}" : undefined,
+          })
+        );
+        // Without TURSO_DATABASE_URL or a registered test backend, every Phase 3 route responds 503 with no-store
+        expect(res.status, `${r.method} ${r.path}`).toBe(503);
+        expect(res.headers.get("cache-control"), `${r.method} ${r.path}`).toBe("no-store");
+        const body = await res.json();
+        expect(body.error).toBe("shop_not_configured");
+      }
+    } finally {
+      if (prevTursoUrl !== undefined) process.env.TURSO_DATABASE_URL = prevTursoUrl;
+    }
+  });
+
+  it("executes full sandbox purchase, crash-between-steps cron recovery, and admin OTP flow against real sqld through Nitro", async () => {
+    const getFreePort = () =>
+      new Promise((resolve, reject) => {
+        const s = net.createServer();
+        s.listen(0, "127.0.0.1", () => {
+          const { port } = s.address();
+          s.close(() => resolve(port));
+        });
+        s.on("error", reject);
+      });
+
+    const waitForSqld = async (url) => {
+      for (let i = 0; i < 60; i++) {
+        try {
+          const res = await fetch(`${url}/health`);
+          if (res.ok) return;
+        } catch {
+          // retry
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(`sqld at ${url} did not become healthy`);
+    };
+
+    const sqldDir = fs.mkdtempSync(path.join(os.tmpdir(), "morevi-shop-e2e-sqld-"));
+    const port = await getFreePort();
+    const sqldBin = path.join(repoRoot, ".tools/bin/sqld");
+    const sqldProc = spawn(sqldBin, ["--db-path", sqldDir, "--http-listen-addr", `127.0.0.1:${port}`], {
+      stdio: "ignore",
+    });
+    const sqldUrl = `http://127.0.0.1:${port}`;
+
+    const envKeys = [
+      "TURSO_DATABASE_URL",
+      "TURSO_AUTH_TOKEN",
+      "SHOP_BASE_URL",
+      "BOG_CLIENT_ID",
+      "BOG_CLIENT_SECRET",
+      "BOG_AUTH_URL",
+      "BOG_API_BASE_URL",
+      "BOG_CALLBACK_URL",
+      "BOG_SUCCESS_URL",
+      "BOG_FAIL_URL",
+      "BOG_PUBLIC_KEY_PEM",
+      "RESEND_API_KEY",
+      "RESEND_API_BASE_URL",
+      "MAIL_FROM",
+      "SHOP_ALERT_EMAILS",
+      "SHOP_ALERT_WEBHOOK_URL",
+      "CRON_SECRET",
+      "ADMIN_SECRET",
+    ];
+    const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+
+    const waitUntilPromises = [];
+    const reqCtxSymbol = Symbol.for("@vercel/request-context");
+    const prevCtx = globalThis[reqCtxSymbol];
+    globalThis[reqCtxSymbol] = {
+      get: () => ({
+        waitUntil: (p) => waitUntilPromises.push(p),
+      }),
+    };
+
+    const drainWaitUntil = async () => {
+      while (waitUntilPromises.length > 0) {
+        const batch = waitUntilPromises.splice(0, waitUntilPromises.length);
+        await Promise.all(batch);
+      }
+    };
+
+    try {
+      await waitForSqld(sqldUrl);
+
+      // Run the real CLI migration script against local sqld
+      execFileSync(path.join(repoRoot, "scripts/migrate"), [], {
+        cwd: repoRoot,
+        env: { ...process.env, TURSO_DATABASE_URL: sqldUrl, TURSO_AUTH_TOKEN: "" },
+        stdio: "pipe",
+      });
+
+      // Seed 1 product (stock = 2) and 1 admin user directly in sqld
+      const conn = tursoConnect({ url: sqldUrl, authToken: "" });
+      const nowMs = Date.now();
+      await conn.batch(
+        [
+          {
+            sql: `INSERT INTO products (id, slug, artist, title, label, price_tetri, stock, description_ka, description_en, status, created_at, updated_at)
+                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'active', ?10, ?10)`,
+            args: ["lp-full-1", "bjork-homogenic", "Björk", "Homogenic", "One Little Indian", 8500, 2, "ვინილი", "180g LP", nowMs],
+          },
+          {
+            sql: "INSERT INTO admins (email) VALUES (?1)",
+            args: ["admin-full@morevi.ge"],
+          },
+        ],
+        "immediate"
+      );
+
+      process.env.TURSO_DATABASE_URL = sqldUrl;
+      process.env.TURSO_AUTH_TOKEN = "";
+      process.env.SHOP_BASE_URL = "https://morevi.ge";
+      process.env.BOG_CLIENT_ID = "full-bog-client";
+      process.env.BOG_CLIENT_SECRET = "full-bog-secret";
+      process.env.BOG_AUTH_URL = mockBog.authUrl;
+      process.env.BOG_API_BASE_URL = mockBog.baseUrl;
+      process.env.BOG_CALLBACK_URL = "https://morevi.ge/api/bank/callback";
+      process.env.BOG_SUCCESS_URL = "https://morevi.ge/checkout/return?status=success";
+      process.env.BOG_FAIL_URL = "https://morevi.ge/checkout/return?status=fail";
+      process.env.BOG_PUBLIC_KEY_PEM = rsaKeys.publicKey;
+      process.env.RESEND_API_KEY = "re_full_test_key";
+      process.env.RESEND_API_BASE_URL = mockResend.baseUrl;
+      process.env.MAIL_FROM = "Morevi <orders@morevi.ge>";
+      process.env.SHOP_ALERT_EMAILS = "ops@morevi.ge";
+      process.env.SHOP_ALERT_WEBHOOK_URL = mockWebhook.url;
+      process.env.CRON_SECRET = "full-cron-secret";
+      process.env.ADMIN_SECRET = "full-admin-secret";
+
+      // 1. Checkout through real Nitro + real sqld + mock BOG
+      const checkoutRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/checkout", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            customerEmail: "buyer-full@morevi.ge",
+            language: "en",
+            lines: [{ productId: "lp-full-1", unitPriceTetri: 8500, quantity: 1 }],
+          }),
         })
       );
-      // Until Turso.Shop is registered at startup, every Phase 3 route responds 503 with no-store
-      expect(res.status, `${r.method} ${r.path}`).toBe(503);
-      expect(res.headers.get("cache-control"), `${r.method} ${r.path}`).toBe("no-store");
-      const body = await res.json();
-      expect(body.error).toBe("shop_not_configured");
+      expect(checkoutRes.status).toBe(200);
+      expect(checkoutRes.headers.get("cache-control")).toBe("no-store");
+      const browserCookie = extractCookiePair(checkoutRes.headers.get("set-cookie"));
+      expect(browserCookie).toMatch(/^morevi_browser_id=brw_/);
+      const checkoutBody = await checkoutRes.json();
+      expect(checkoutBody).toMatchObject({ ok: true, result: "redirect", resumed: false });
+      expect(checkoutBody.paymentUrl).toContain("https://pay.bog.mock/checkout/");
+
+      // Resuming with same browser cookie returns saved link without creating another bank order
+      const resumeRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/checkout", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: browserCookie },
+          body: JSON.stringify({
+            customerEmail: "buyer-full@morevi.ge",
+            language: "en",
+            lines: [{ productId: "lp-full-1", unitPriceTetri: 8500, quantity: 1 }],
+          }),
+        })
+      );
+      expect(resumeRes.status).toBe(200);
+      expect(await resumeRes.json()).toMatchObject({
+        ok: true,
+        result: "redirect",
+        orderId: checkoutBody.orderId,
+        paymentUrl: checkoutBody.paymentUrl,
+        resumed: true,
+      });
+
+      // 2. Real RSA-2048 signed BOG webhook callback -> Paid + waitUntil confirmation email
+      const bogRow = await conn.batch(
+        [{ sql: "SELECT bank_order_id FROM orders WHERE id = ?1", args: [checkoutBody.orderId] }],
+        "read"
+      );
+      const bogOrderId = bogRow[0].rows[0].bank_order_id;
+      mockBog.setReceiptStatus(bogOrderId, "completed", { transferAmount: "85.00", currency: "GEL" });
+
+      const mailsBefore = mockResend.state.sent.length;
+      const rawCb = Buffer.from(
+        `{  "event": "order_payment", "note": "ფირფიტა", "body": { "order_id": "${bogOrderId}", "order_status": { "key": "completed" } } }  \n`,
+        "utf8"
+      );
+      const cbSig = signCallbackPayload(rawCb);
+      const cbRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/bank/callback", {
+          method: "POST",
+          headers: { "content-type": "application/json", "callback-signature": cbSig },
+          body: rawCb,
+        })
+      );
+      expect(cbRes.status).toBe(200);
+      expect(await cbRes.json()).toMatchObject({ ok: true, status: "paid", state: "paid" });
+      await drainWaitUntil();
+      expect(mockResend.state.sent.length).toBe(mailsBefore + 1);
+      const confirmMail = mockResend.state.sent.at(-1);
+      expect(confirmMail.idempotencyKey).toBeTruthy();
+      expect(confirmMail.body.text).toContain("Björk — Homogenic");
+      expect(confirmMail.body.text).toContain("85.00 GEL");
+
+      // 3. Return page lookup via accessToken
+      const orderRes = await serverHandler.fetch(
+        new Request(`http://localhost:3000/api/orders/${checkoutBody.accessToken}?reconcile=1`)
+      );
+      expect(orderRes.status).toBe(200);
+      expect((await orderRes.json()).order.state).toBe("paid");
+
+      // 4. Simulate crash between step 1 & step 2 (awaiting_bank_order >1 min old) -> /api/cron recovers it!
+      const stuckCreatedAt = Date.now() - 120_000;
+      await conn.batch(
+        [
+          {
+            sql: `INSERT INTO orders (
+                    id, order_number, access_token, browser_id, customer_email,
+                    language, fulfilment, total_tetri, bank_idempotency_key,
+                    bank_order_id, payment_url, state, refund_reason, refund_state,
+                    alert_refund_refused, alert_email_failed, alert_amount_mismatch, alert_bank_wait_too_long,
+                    created_at, unpaid_browser_id
+                  ) VALUES (
+                    'ord-crashed-1', 'MRV-CRASH1', 'tok-crash-1', 'brw-crash-1', 'crash@morevi.ge',
+                    'ka', 'pickup', 8500, 'ikey-crash-1',
+                    NULL, NULL, 'awaiting_bank_order', '', '', 0, 0, 0, 0, ?1, 'brw-crash-1'
+                  )`,
+            args: [stuckCreatedAt],
+          },
+          {
+            sql: "INSERT INTO order_lines (order_id, product_id, unit_price_tetri, current_price_tetri, quantity) VALUES ('ord-crashed-1', 'lp-full-1', 8500, 8500, 1)",
+            args: [],
+          },
+          {
+            sql: "UPDATE products SET stock = stock - 1 WHERE id = 'lp-full-1'",
+            args: [],
+          },
+        ],
+        "immediate"
+      );
+
+      const cronRes1 = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/cron", {
+          method: "POST",
+          headers: { authorization: "Bearer full-cron-secret" },
+        })
+      );
+      expect(cronRes1.status).toBe(200);
+      const cronBody1 = await cronRes1.json();
+      expect(cronBody1.ok).toBe(true);
+      expect(cronBody1.shopCron.bankOrdersRecovered).toBe(1);
+      await drainWaitUntil();
+
+      const recoveredRow = await conn.batch(
+        [{ sql: "SELECT state, bank_order_id FROM orders WHERE id = 'ord-crashed-1'", args: [] }],
+        "read"
+      );
+      expect(recoveredRow[0].rows[0].state).toBe("awaiting_payment");
+      const crashedBogId = recoveredRow[0].rows[0].bank_order_id;
+      expect(crashedBogId).toBeTruthy();
+
+      // Mark recovered order paid -> second cron tick reconciles & delivers confirmation email
+      mockBog.setReceiptStatus(crashedBogId, "completed", { transferAmount: "85.00", currency: "GEL" });
+      const cronRes2 = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/cron", {
+          method: "POST",
+          headers: { authorization: "Bearer full-cron-secret" },
+        })
+      );
+      expect(cronRes2.status).toBe(200);
+      const cronBody2 = await cronRes2.json();
+      expect(cronBody2.shopCron.ordersReconciled).toBe(1);
+      expect(cronBody2.shopCron.outbox.sent).toBe(1);
+      await drainWaitUntil();
+
+      // 5. Full OTP login + admin ready/pickup/alerts + logout through Nitro + real sqld
+      const mailsBeforeOtp = mockResend.state.sent.length;
+      const codeRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/auth/code", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: "admin-full@morevi.ge", language: "en" }),
+        })
+      );
+      expect(codeRes.status).toBe(200);
+      expect(mockResend.state.sent.length).toBe(mailsBeforeOtp + 1);
+      const otpMail = mockResend.state.sent.at(-1);
+      expect(otpMail.idempotencyKey).toBeNull();
+      const otpMatch = otpMail.body.text.match(/\b(\d{6})\b/);
+      expect(otpMatch).toBeTruthy();
+
+      const verifyRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/auth/verify", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: "admin-full@morevi.ge", code: otpMatch[1] }),
+        })
+      );
+      expect(verifyRes.status).toBe(200);
+      expect(await verifyRes.json()).toEqual({ ok: true, email: "admin-full@morevi.ge", isAdmin: true });
+      const adminCookie = extractCookiePair(verifyRes.headers.get("set-cookie"));
+
+      const mailsBeforeReady = mockResend.state.sent.length;
+      const readyRes = await serverHandler.fetch(
+        new Request(`http://localhost:3000/api/admin/orders/${checkoutBody.orderId}/ready`, {
+          method: "POST",
+          headers: { cookie: adminCookie },
+        })
+      );
+      expect(readyRes.status).toBe(200);
+      expect((await readyRes.json()).order.state).toBe("ready");
+      await drainWaitUntil();
+      expect(mockResend.state.sent.length).toBe(mailsBeforeReady + 1);
+
+      const pickupRes = await serverHandler.fetch(
+        new Request(`http://localhost:3000/api/admin/orders/${checkoutBody.orderId}/pickup`, {
+          method: "POST",
+          headers: { cookie: adminCookie },
+        })
+      );
+      expect(pickupRes.status).toBe(200);
+      expect((await pickupRes.json()).order.state).toBe("picked_up");
+
+      const alertsRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/admin/alerts", {
+          headers: { cookie: adminCookie },
+        })
+      );
+      expect(alertsRes.status).toBe(200);
+      expect((await alertsRes.json()).ok).toBe(true);
+
+      const logoutRes = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/auth/logout", {
+          method: "POST",
+          headers: { cookie: adminCookie },
+        })
+      );
+      expect(logoutRes.status).toBe(200);
+      const afterLogout = await serverHandler.fetch(
+        new Request("http://localhost:3000/api/admin/alerts", {
+          headers: { cookie: adminCookie },
+        })
+      );
+      expect(afterLogout.status).toBe(401);
+
+      await conn.close();
+    } finally {
+      globalThis[reqCtxSymbol] = prevCtx;
+      for (const k of envKeys) {
+        if (savedEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = savedEnv[k];
+      }
+      sqldProc.kill("SIGTERM");
+      await new Promise((r) => sqldProc.once("exit", r));
+      fs.rmSync(sqldDir, { recursive: true, force: true });
     }
   });
 });

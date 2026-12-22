@@ -5,6 +5,7 @@ package:
     - aff
     - arrays
     - bifunctors
+    - console
     - control
     - effect
     - either
@@ -14,6 +15,7 @@ package:
     - maybe
     - morevi-core
     - morevi-shop
+    - node-process
     - npm
     - nullable
     - ordered-collections
@@ -24,7 +26,6 @@ package:
   test:
     main: Test.Turso.Main
     dependencies:
-      - node-process
       - parallel
       - refs
       - spec

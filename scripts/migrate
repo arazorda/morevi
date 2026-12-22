@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Applies pending Turso schema migrations against TURSO_DATABASE_URL.
+set -euo pipefail
+source "$(dirname "$0")/env"
+
+if [ ! -f output-es/Turso.MigrateMain/index.js ]; then
+  scripts/build
+fi
+
+node --input-type=module --eval 'import { main } from "./output-es/Turso.MigrateMain/index.js"; main();'

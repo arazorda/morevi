@@ -259,6 +259,7 @@
             "aff",
             "arrays",
             "bifunctors",
+            "console",
             "control",
             "effect",
             "either",
@@ -268,6 +269,7 @@
             "maybe",
             "morevi-core",
             "morevi-shop",
+            "node-process",
             "npm",
             "nullable",
             "ordered-collections",
@@ -279,7 +281,6 @@
         },
         "test": {
           "dependencies": [
-            "node-process",
             "parallel",
             "refs",
             "spec",

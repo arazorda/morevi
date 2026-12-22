@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "scripts/setup",
     "build": "scripts/build",
+    "migrate": "scripts/migrate",
     "prove": "scripts/prove",
     "test": "scripts/test",
     "format": "scripts/format format-in-place",

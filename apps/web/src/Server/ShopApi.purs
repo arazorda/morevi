@@ -57,7 +57,6 @@ import Morevi.Shop
   , SoldInShopResult(..)
   , adminCancel
   , adminMarkPickedUp
-  , adminMarkReady
   , adminSoldInShop
   , checkout
   , flushAlerts
@@ -422,13 +421,17 @@ handleShopCronTick :: ShopApiEnv -> Aff CronSummary
 handleShopCronTick env = runCronTick env.services
 
 -- | `POST /api/admin/orders/$id/ready`
+-- | Transitions `Paid -> Ready` and enqueues `OrderReadyEmail` in one atomic batch, then
+-- | flushes the outbox once post-response via `waitUntil` (non-blocking and single-attempt).
 handleAdminOrderReady
   :: ShopApiEnv
   -> { orderId :: String, cookieHeader :: Maybe String, authHeader :: Maybe String }
   -> Aff ApiResponse
 handleAdminOrderReady env { orderId, cookieHeader, authHeader } =
   withAdminGuard env { cookieHeader, authHeader } do
-    result <- adminMarkReady env.services orderId
+    outboxId <- env.services.ids.newOutboxId
+    now <- env.services.clock.now
+    result <- env.services.db.adminMarkReady { orderId, outboxId, now }
     case result of
       Right order -> do
         liftEffect $ env.scheduleWaitUntil (void (attempt (flushOutbox env.services)))

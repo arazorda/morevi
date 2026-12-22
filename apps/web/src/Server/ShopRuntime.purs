@@ -33,6 +33,7 @@ import Server.ShopAdapters
 import Server.ShopApi (ShopApiEnv)
 import Server.ShopQueries (ShopQueries)
 import Server.Vercel (scheduleWaitUntilEffect)
+import Turso.Shop as TursoShop
 import TanStack.Start
   ( ApiRequest
   , ApiResponse
@@ -73,29 +74,55 @@ registerShopBackend backend = writeServerRef (Just backend) backendRef
 clearShopBackend :: ServerM Unit
 clearShopBackend = writeServerRef Nothing backendRef
 
--- | Resolves a `ShopApiEnv` for an incoming request, or `Nothing` if the DB backend is not wired.
+-- | Resolves a `ShopApiEnv` for `/api/cron`: uses an explicitly registered test backend if
+-- | present, or automatically wires `Turso.Shop` when `TURSO_DATABASE_URL` AND either
+-- | `BOG_CLIENT_ID` or `SHOP_CRON_ENABLED=1` are configured (so Phase 0b skeleton checks
+-- | without shop tables remain unaffected).
 resolveOptionalShopApiEnv :: ApiRequest -> ServerM (Maybe ShopApiEnv)
 resolveOptionalShopApiEnv request = do
   mBackend <- readServerRef backendRef
   case mBackend of
-    Nothing -> pure Nothing
     Just backend -> Just <$> buildShopApiEnv request backend
+    Nothing -> do
+      mBogClientId <- getNonEmptyEnv "BOG_CLIENT_ID"
+      mCronEnabled <- getNonEmptyEnv "SHOP_CRON_ENABLED"
+      if mBogClientId == Nothing && mCronEnabled /= Just "1" then
+        pure Nothing
+      else
+        resolveTursoShopBackend >>= case _ of
+          Nothing -> pure Nothing
+          Just backend -> Just <$> buildShopApiEnv request backend
 
--- | Resolves a `ShopApiEnv` for an incoming request, returning a `503 Service Unavailable`
--- | JSON response with `Cache-Control: no-store` if the shop DB backend is not yet configured.
+-- | Resolves a `ShopApiEnv` for an incoming Shop API request: prefers an explicitly registered
+-- | backend (tests), otherwise wires `Turso.Shop` directly from `TURSO_DATABASE_URL` /
+-- | `TURSO_AUTH_TOKEN`, returning `503 Service Unavailable` with `Cache-Control: no-store`
+-- | when neither is configured.
 resolveShopApiEnv :: ApiRequest -> ServerM (Either ApiResponse ShopApiEnv)
 resolveShopApiEnv request = do
-  mEnv <- resolveOptionalShopApiEnv request
-  pure case mEnv of
-    Just env -> Right env
+  mBackend <- readServerRef backendRef >>= case _ of
+    Just b -> pure (Just b)
+    Nothing -> resolveTursoShopBackend
+  case mBackend of
+    Just backend -> Right <$> buildShopApiEnv request backend
     Nothing ->
-      Left
+      pure
+        $ Left
         $ withResponseHeader "cache-control" "no-store"
         $ jsonResponse StatusServiceUnavailable
             { ok: false
             , error: "shop_not_configured"
             , message: "Shop database backend is not configured"
             }
+
+resolveTursoShopBackend :: ServerM (Maybe ShopBackend)
+resolveTursoShopBackend = do
+  mUrl <- getNonEmptyEnv "TURSO_DATABASE_URL"
+  case mUrl of
+    Nothing -> pure Nothing
+    Just url -> do
+      authToken <- fromMaybe "" <$> getServerEnv "TURSO_AUTH_TOKEN"
+      let db = { url, authToken }
+      pure (Just { db: TursoShop.databaseService db, queries: TursoShop.shopQueries db })
 
 buildShopApiEnv :: ApiRequest -> ShopBackend -> ServerM ShopApiEnv
 buildShopApiEnv request backend = do

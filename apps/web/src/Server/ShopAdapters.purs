@@ -140,14 +140,14 @@ bankServiceFromClient config =
     Bank.Rejected -> Right ReceiptRejected
     Bank.RefundRequested -> Right ReceiptRefundRequested
     Bank.Refunded -> Right ReceiptRefunded
-    Bank.RefundedPartially -> Right ReceiptRefunded
+    Bank.RefundedPartially -> Left (BankStatusTransientError "Unexpected partial refund status from BOG")
     Bank.Created -> Right ReceiptPending
     Bank.Processing -> Right ReceiptPending
     Bank.UnknownStatus raw -> case String.toLower (String.trim raw) of
       "auth_requested" -> Right ReceiptPending
       "partial_completed" -> Right ReceiptPending
       "refund_requested_partial" -> Right ReceiptRefundRequested
-      "refunded_partial" -> Right ReceiptRefunded
+      "refunded_partial" -> Left (BankStatusTransientError "Unexpected partial refund status from BOG")
       "refund_refused" -> Right ReceiptRefundRefused
       other -> Left (BankStatusTransientError ("Unknown BOG receipt status: " <> other))
 
