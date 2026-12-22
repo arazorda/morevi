@@ -68,11 +68,43 @@
         "path": "packages/proofs",
         "core": {
           "dependencies": [
+            "aff",
             "arrays",
+            "effect",
+            "either",
+            "exceptions",
+            "foldable-traversable",
+            "maybe",
+            "morevi-core",
+            "morevi-shop",
+            "ordered-collections",
+            "parallel",
+            "prelude",
+            "prove",
+            "prove-aff",
+            "prove-machine",
+            "prove-network",
+            "prove-turso",
+            "refs",
+            "strings",
+            "tuples"
+          ]
+        },
+        "test": {
+          "dependencies": []
+        }
+      },
+      "morevi-shop": {
+        "path": "packages/shop",
+        "core": {
+          "dependencies": [
+            "aff",
+            "arrays",
+            "either",
+            "foldable-traversable",
             "maybe",
             "morevi-core",
             "prelude",
-            "prove",
             "strings"
           ]
         },
@@ -1511,6 +1543,20 @@
         "prelude"
       ]
     },
+    "lcg": {
+      "type": "registry",
+      "version": "4.0.1",
+      "integrity": "sha256-UJ7clOOCnA/uhvGf/FgfuFHIh/ZVD0Z9SAzKs96JTtk=",
+      "dependencies": [
+        "effect",
+        "integers",
+        "maybe",
+        "numbers",
+        "partial",
+        "prelude",
+        "random"
+      ]
+    },
     "lists": {
       "type": "registry",
       "version": "7.0.1",
@@ -1954,6 +2000,81 @@
       "type": "local",
       "path": ".tools/purescript-prove/packages/prove",
       "dependencies": []
+    },
+    "prove-aff": {
+      "type": "local",
+      "path": ".tools/purescript-prove/packages/prove-aff",
+      "dependencies": [
+        "aff",
+        "effect",
+        "either",
+        "exceptions",
+        "prelude"
+      ]
+    },
+    "prove-machine": {
+      "type": "local",
+      "path": ".tools/purescript-prove/packages/prove-machine",
+      "dependencies": [
+        "arrays",
+        "control",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "integers",
+        "lcg",
+        "lists",
+        "maybe",
+        "ordered-collections",
+        "partial",
+        "prelude",
+        "record",
+        "refs",
+        "st",
+        "strings",
+        "tailrec",
+        "unsafe-reference"
+      ]
+    },
+    "prove-network": {
+      "type": "local",
+      "path": ".tools/purescript-prove/packages/prove-network",
+      "dependencies": [
+        "aff",
+        "effect",
+        "either",
+        "exceptions",
+        "prelude",
+        "prove-aff",
+        "refs"
+      ]
+    },
+    "prove-turso": {
+      "type": "local",
+      "path": ".tools/purescript-prove/packages/prove-turso",
+      "dependencies": [
+        "aff",
+        "arrays",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "maybe",
+        "prelude",
+        "prove-network",
+        "refs"
+      ]
+    },
+    "random": {
+      "type": "registry",
+      "version": "6.0.1",
+      "integrity": "sha256-ouP2PmeKqGlRwoy7KTDK4zb+dMZ+F4CyqtwCbzU4zpE=",
+      "dependencies": [
+        "effect",
+        "integers",
+        "prelude"
+      ]
     },
     "react-basic": {
       "type": "registry",
