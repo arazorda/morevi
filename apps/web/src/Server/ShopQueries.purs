@@ -5,6 +5,8 @@ module Server.ShopQueries
   , SessionRecord
   , AdminAlertsOverview
   , UpsertProductInput
+  , LegacyOrderSummary
+  , AdminProductSummary
   , ShopQueries
   ) where
 
@@ -47,9 +49,36 @@ type UpsertProductInput =
   , status :: String
   }
 
+type LegacyOrderSummary =
+  { id :: String
+  , orderNumber :: String
+  , status :: String
+  , totalTetri :: Int
+  , currency :: String
+  , itemsJson :: String
+  , createdAt :: Timestamp
+  }
+
+type AdminProductSummary =
+  { id :: String
+  , slug :: String
+  , artist :: String
+  , title :: String
+  , label :: String
+  , catno :: String
+  , priceTetri :: Int
+  , stock :: Int
+  , reservedOnline :: Int
+  , coverImageUrl :: String
+  , status :: String
+  }
+
 type ShopQueries =
   { findOrderByAccessToken :: String -> Aff (Maybe OrderRecord)
   , listOrdersByCustomerEmail :: String -> Aff (Array OrderRecord)
+  , listLegacyOrdersByCustomerEmail :: String -> Aff (Array LegacyOrderSummary)
+  , listAdminOrders :: { limit :: Int, state :: Maybe String } -> Aff (Array OrderRecord)
+  , listAdminActiveProducts :: { limit :: Int } -> Aff (Array AdminProductSummary)
   , findOrderEmailContext :: String -> Aff (Maybe OrderEmailContext)
   , createSession :: { id :: String, tokenHash :: String, email :: String, createdAt :: Timestamp, expiresAt :: Timestamp } -> Aff Unit
   , findSessionByTokenHash :: { tokenHash :: String, now :: Timestamp } -> Aff (Maybe SessionRecord)

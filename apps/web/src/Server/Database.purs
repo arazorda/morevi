@@ -18,10 +18,14 @@ module Server.Database
 
 import Prelude
 
-import Catalogue.Types (RecordDetail, RecordSummary)
+import Catalogue.Types (CatalogueCategory, RecordDetail, RecordSummary)
 import Data.Array (any, head, length)
+import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Maybe (Maybe, fromMaybe)
+import Data.Foldable (foldl)
+import Data.Map (Map)
+import Data.Map as Map
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Traversable (sequence)
 import Effect.Aff (Aff, throwError)
 import Effect.Aff.Class (liftAff)
@@ -29,6 +33,7 @@ import Effect.Exception (error)
 import TanStack.Start (class MonadServer, PublicServerM, ServerM, getServerEnv, requireServerEnv)
 import Turso (Database, Violation(..), execute, query, read, toValue, write)
 import Turso.Migrations (migrate)
+import Yoga.JSON as JSON
 
 type TursoVerification =
   { foreignKeysPragma :: Int
@@ -49,6 +54,47 @@ type TursoReadStatus =
 type CronRunRow =
   { id :: Int
   , note :: String
+  }
+
+type SummaryRow =
+  { id :: String
+  , slug :: String
+  , artist :: String
+  , title :: String
+  , label :: String
+  , catno :: String
+  , year :: Maybe Int
+  , condition :: String
+  , priceTetri :: Int
+  , stock :: Int
+  , coverImageUrl :: String
+  }
+
+type DetailRow =
+  { id :: String
+  , slug :: String
+  , artist :: String
+  , title :: String
+  , label :: String
+  , catno :: String
+  , year :: Maybe Int
+  , country :: String
+  , format :: String
+  , condition :: String
+  , sleeveCondition :: String
+  , priceTetri :: Int
+  , stock :: Int
+  , descriptionKa :: String
+  , descriptionEn :: String
+  , coverImageUrl :: String
+  , imagesJson :: String
+  , tracksJson :: String
+  }
+
+type CategoryJoinRow =
+  { product_id :: String
+  , slug :: String
+  , name :: String
   }
 
 getDatabaseImpl :: forall m. MonadServer m => m Database
@@ -76,15 +122,18 @@ ensureSkeletonSchema db = do
         note TEXT NOT NULL
       ) STRICT"""
     , """INSERT OR IGNORE INTO products
-        (id, slug, artist, title, label, price_tetri, stock, description_ka, description_en, status, created_at, updated_at)
+        (id, slug, artist, title, label, catno, year, country, format, condition,
+         price_tetri, stock, description_ka, description_en, status, created_at, updated_at)
         VALUES
-        ('bjork-homogenic', 'bjork-homogenic', 'Björk', 'Homogenic', 'One Little Indian', 12500, 2,
+        ('bjork-homogenic', 'bjork-homogenic', 'Björk', 'Homogenic', 'One Little Indian', 'TPLP71', 1997, 'UK', 'Vinyl, LP, Album, 180g', 'Near Mint (NM or M-)',
+         12500, 2,
          '1997 წლის ისლანდიური ელექტრონიკის კლასიკა 180გ ვინილზე.',
          '1997 Icelandic electronic classic on 180g vinyl.',
          'active',
          CAST(strftime('%s', 'now') AS INTEGER) * 1000,
          CAST(strftime('%s', 'now') AS INTEGER) * 1000),
-        ('georgian-vinyl-demo', 'georgian-vinyl-demo', 'ანსამბლი ორერა', 'ქართული ფირფიტა', 'მელოდია', 9500, 1,
+        ('georgian-vinyl-demo', 'georgian-vinyl-demo', 'ანსამბლი ორერა', 'ქართული ფირფიტა', 'მელოდია', 'C60-20401', 1984, 'USSR', 'Vinyl, LP', 'Very Good Plus (VG+)',
+         9500, 1,
          'ქართული სტუდიური ჩანაწერი FTS5 და ორენოვანი როუტინგის შესამოწმებლად.',
          'Georgian studio pressing for verifying FTS5 search and bilingual routing.',
          'active',
@@ -95,32 +144,78 @@ ensureSkeletonSchema db = do
     Left v -> throwError (error ("Failed to initialize catalogue schema: " <> show v))
     Right _ -> pure unit
 
+-- | Fetches all active catalogue records AND their categories in one single Turso read batch.
 listRecords :: Database -> Aff (Array RecordSummary)
-listRecords db = read db $ query
-  """SELECT id, slug, artist, title, label, price_tetri AS priceTetri, stock
-     FROM products
-     WHERE status = 'active'
-     ORDER BY slug"""
-  []
-
-findRecordBySlug :: Database -> String -> Aff (Maybe RecordDetail)
-findRecordBySlug db slug = head <$> read db
-  ( query
-      """SELECT id, slug, artist, title, label, price_tetri AS priceTetri, stock,
-                description_ka AS descriptionKa, description_en AS descriptionEn
+listRecords db = do
+  { rows, catRows } <- read db ado
+    rows <-
+      query
+        """SELECT id, slug, artist, title, label, catno, year, condition,
+                price_tetri AS priceTetri, stock, cover_image_url AS coverImageUrl
          FROM products
-         WHERE slug = ? AND status = 'active'"""
-      [ toValue slug ]
-  )
+         WHERE status = 'active'
+         ORDER BY slug"""
+        []
+        :: _ (Array SummaryRow)
+    catRows <-
+      query
+        """SELECT pc.product_id, c.slug, c.name
+         FROM product_categories pc
+         JOIN categories c ON c.id = pc.category_id
+         JOIN products p ON p.id = pc.product_id
+         WHERE p.status = 'active'
+         ORDER BY c.name ASC"""
+        []
+        :: _ (Array CategoryJoinRow)
+    in { rows, catRows }
+  let catMap = groupCategories catRows
+  pure $ map (\r -> toSummary r (fromMaybe [] (Map.lookup r.id catMap))) rows
+
+-- | Fetches a single active record by slug AND its categories in one single Turso read batch.
+findRecordBySlug :: Database -> String -> Aff (Maybe RecordDetail)
+findRecordBySlug db slug = do
+  { rows, catRows } <- read db ado
+    rows <-
+      query
+        """SELECT id, slug, artist, title, label, catno, year, country, format,
+                condition, sleeve_condition AS sleeveCondition,
+                price_tetri AS priceTetri, stock,
+                description_ka AS descriptionKa, description_en AS descriptionEn,
+                cover_image_url AS coverImageUrl,
+                images_json AS imagesJson,
+                tracks_json AS tracksJson
+         FROM products
+         WHERE slug = ?1 AND status = 'active'
+         LIMIT 1"""
+        [ toValue slug ]
+        :: _ (Array DetailRow)
+    catRows <-
+      query
+        """SELECT pc.product_id, c.slug, c.name
+         FROM product_categories pc
+         JOIN categories c ON c.id = pc.category_id
+         JOIN products p ON p.id = pc.product_id
+         WHERE p.slug = ?1 AND p.status = 'active'
+         ORDER BY c.name ASC"""
+        [ toValue slug ]
+        :: _ (Array CategoryJoinRow)
+    in { rows, catRows }
+  let catMap = groupCategories catRows
+  pure $ map (\r -> toDetail r (fromMaybe [] (Map.lookup r.id catMap))) (head rows)
 
 searchRecordsFts :: Database -> String -> Aff (Array RecordSummary)
-searchRecordsFts db term = read db $ query
-  """SELECT p.id, p.slug, p.artist, p.title, p.label, p.price_tetri AS priceTetri, p.stock
-     FROM products_fts f
-     JOIN products p ON p.rowid = f.rowid
-     WHERE products_fts MATCH ? AND p.status = 'active'
-     ORDER BY p.slug"""
-  [ toValue term ]
+searchRecordsFts db term = do
+  rows <-
+    read db $ query
+      """SELECT p.id, p.slug, p.artist, p.title, p.label, p.catno, p.year, p.condition,
+              p.price_tetri AS priceTetri, p.stock, p.cover_image_url AS coverImageUrl
+       FROM products_fts f
+       JOIN products p ON p.rowid = f.rowid
+       WHERE products_fts MATCH ? AND p.status = 'active'
+       ORDER BY p.slug"""
+      [ toValue term ]
+      :: _ (Array SummaryRow)
+  pure $ map (\r -> toSummary r []) rows
 
 -- | Verifies `PRAGMA foreign_keys` enforcement and FTS5 diacritic/Georgian search against
 -- | the configured database (`sqld` locally or Turso Cloud).
@@ -198,3 +293,58 @@ listRecentCronRuns :: Database -> Aff (Array CronRunRow)
 listRecentCronRuns db = read db $ query
   "SELECT id, note FROM skeleton_cron_runs ORDER BY id DESC LIMIT 10"
   []
+
+groupCategories :: Array CategoryJoinRow -> Map String (Array CatalogueCategory)
+groupCategories =
+  foldl
+    ( \acc row ->
+        Map.alter
+          (\existing -> Just (Array.snoc (fromMaybe [] existing) { slug: row.slug, name: row.name }))
+          row.product_id
+          acc
+    )
+    Map.empty
+
+toSummary :: SummaryRow -> Array CatalogueCategory -> RecordSummary
+toSummary r categories =
+  { id: r.id
+  , slug: r.slug
+  , artist: r.artist
+  , title: r.title
+  , label: r.label
+  , catno: r.catno
+  , year: r.year
+  , condition: r.condition
+  , priceTetri: r.priceTetri
+  , stock: r.stock
+  , coverImageUrl: r.coverImageUrl
+  , categories
+  }
+
+toDetail :: DetailRow -> Array CatalogueCategory -> RecordDetail
+toDetail r categories =
+  { id: r.id
+  , slug: r.slug
+  , artist: r.artist
+  , title: r.title
+  , label: r.label
+  , catno: r.catno
+  , year: r.year
+  , country: r.country
+  , format: r.format
+  , condition: r.condition
+  , sleeveCondition: r.sleeveCondition
+  , priceTetri: r.priceTetri
+  , stock: r.stock
+  , descriptionKa: r.descriptionKa
+  , descriptionEn: r.descriptionEn
+  , coverImageUrl: r.coverImageUrl
+  , imageUrls: decodeJsonDefault [] r.imagesJson
+  , tracks: decodeJsonDefault [] r.tracksJson
+  , categories
+  }
+
+decodeJsonDefault :: forall a. JSON.ReadForeign a => a -> String -> a
+decodeJsonDefault fallback raw = case JSON.readJSON raw of
+  Right val -> val
+  Left _ -> fallback

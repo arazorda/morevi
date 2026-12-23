@@ -2,12 +2,14 @@ module Routes.Root (route) where
 
 import Prelude
 
+import Client.Cart (cartCount, loadCart, subscribeCart)
 import Data.Maybe (Maybe(..))
+import Data.Tuple.Nested ((/\))
 import Effect (Effect)
 import Generated.Routes as Routes
 import I18n (Locale(..), copy, getSiteOrigin, locales)
 import React.Basic.DOM as R
-import React.Basic.Hooks (ReactComponent, reactComponent)
+import React.Basic.Hooks (ReactComponent, reactComponent, useEffectOnce, useState')
 import React.Basic.Hooks as React
 import TanStack.Router
   ( ActiveLinkProps
@@ -29,6 +31,7 @@ import TanStack.Router
   , metaName
   , outlet
   , scripts
+  , useHydrated
   , useLocale
   , useLocalization
   )
@@ -49,12 +52,19 @@ navLinkProps =
 rootComponent :: Effect (ReactComponent {})
 rootComponent = reactComponent "MoreviRoot" \_ -> React.do
   localization <- useLocalization
+  hydrated <- useHydrated
+  badgeCount /\ setBadgeCount <- useState' 0
+  useEffectOnce do
+    items <- loadCart
+    setBadgeCount (cartCount items)
+    subscribeCart (\next -> setBadgeCount (cartCount next))
   let
     locale = localeOf locales localization
     text = copy locale
     otherLocale = case locale of
       Georgian -> English
       English -> Georgian
+    shownCount = if hydrated then badgeCount else 0
   pure $ R.html
     { lang: localeCode locales locale
     , children:
@@ -66,13 +76,22 @@ rootComponent = reactComponent "MoreviRoot" \_ -> React.do
                     [ R.div
                         { className: "header-inner"
                         , children:
-                            [ linkWith Routes.index {} { className: "brand" } [ R.text text.siteName ]
+                            [ linkWith Routes.index {} { className: "brand" }
+                                [ R.span { className: "brand-dot" }
+                                , R.text text.siteName
+                                ]
                             , R.nav
                                 { className: "site-nav"
                                 , children:
                                     [ linkWith Routes.index {} navLinkProps [ R.text text.homeLink ]
-                                    , linkWith Routes.recordsSlug { slug: "bjork-homogenic" } navLinkProps [ R.text text.sampleRecordLink ]
-                                    , linkWith Routes.recordsSlug { slug: "does-not-exist" } navLinkProps [ R.text text.missingRecordLink ]
+                                    , linkWith Routes.cart {} navLinkProps
+                                        [ R.text text.cartLink
+                                        , if shownCount > 0 then
+                                            R.span { className: "cart-badge", children: [ R.text (show shownCount) ] }
+                                          else
+                                            mempty
+                                        ]
+                                    , linkWith Routes.profile {} navLinkProps [ R.text text.profileLink ]
                                     , R.a
                                         { className: "nav-link"
                                         , href: localizedHref locales otherLocale localization
@@ -89,6 +108,10 @@ rootComponent = reactComponent "MoreviRoot" \_ -> React.do
             , R.main
                 { className: "page-shell"
                 , children: [ outlet ]
+                }
+            , R.footer
+                { className: "site-footer"
+                , children: [ R.text text.footerPickupNote ]
                 }
             , scripts
             ]

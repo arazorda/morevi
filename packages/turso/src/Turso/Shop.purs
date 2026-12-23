@@ -2,7 +2,9 @@
 -- | Every write is a single atomic `Turso.write` batch whose statement order and constraints
 -- | match the proved model in `Morevi.Shop.World` and `PLAN.md`.
 module Turso.Shop
-  ( ShopQueries
+  ( AdminProductSummary
+  , LegacyOrderSummary
+  , ShopQueries
   , databaseService
   , shopQueries
   ) where
@@ -53,9 +55,36 @@ import Morevi.Shop.Types
 import Morevi.Time (Timestamp(..), isExpired, minutes, otpMaxAttempts, outboxLeaseUntil, toEpochMs, toMilliseconds)
 import Turso (Batch, Database, Value, Violation(..), Write, execute, executeReturning, query, read, toValue, write)
 
+type LegacyOrderSummary =
+  { id :: String
+  , orderNumber :: String
+  , status :: String
+  , totalTetri :: Int
+  , currency :: String
+  , itemsJson :: String
+  , createdAt :: Timestamp
+  }
+
+type AdminProductSummary =
+  { id :: String
+  , slug :: String
+  , artist :: String
+  , title :: String
+  , label :: String
+  , catno :: String
+  , priceTetri :: Int
+  , stock :: Int
+  , reservedOnline :: Int
+  , coverImageUrl :: String
+  , status :: String
+  }
+
 type ShopQueries =
   { findOrderByAccessToken :: String -> Aff (Maybe OrderRecord)
   , listOrdersByCustomerEmail :: String -> Aff (Array OrderRecord)
+  , listLegacyOrdersByCustomerEmail :: String -> Aff (Array LegacyOrderSummary)
+  , listAdminOrders :: { limit :: Int, state :: Maybe String } -> Aff (Array OrderRecord)
+  , listAdminActiveProducts :: { limit :: Int } -> Aff (Array AdminProductSummary)
   , findOrderEmailContext :: String -> Aff (Maybe { items :: Array { title :: String, quantity :: Int, unitPrice :: Money, lineTotal :: Money }, total :: Money })
   , createSession :: { id :: String, tokenHash :: String, email :: String, createdAt :: Timestamp, expiresAt :: Timestamp } -> Aff Unit
   , findSessionByTokenHash :: { tokenHash :: String, now :: Timestamp } -> Aff (Maybe { id :: String, email :: String, isAdmin :: Boolean, expiresAt :: Timestamp })
@@ -164,6 +193,30 @@ type OrderEmailLineRow =
   , title :: String
   , quantity :: Int
   , unit_price_tetri :: Int
+  }
+
+type LegacyOrderRow =
+  { id :: String
+  , order_number :: String
+  , status :: String
+  , total_tetri :: Int
+  , currency :: String
+  , items_json :: String
+  , created_at :: Number
+  }
+
+type AdminProductRow =
+  { id :: String
+  , slug :: String
+  , artist :: String
+  , title :: String
+  , label :: String
+  , catno :: String
+  , price_tetri :: Int
+  , stock :: Int
+  , reserved_online :: Int
+  , cover_image_url :: String
+  , status :: String
   }
 
 type SessionRow =
@@ -778,6 +831,86 @@ shopQueries db =
             [ toValue (String.trim email) ]
         )
       decodeOrderList rows
+
+  , listLegacyOrdersByCustomerEmail: \email -> do
+      rows <- read db
+        ( query
+            """SELECT id, order_number, status, total_tetri, currency, items_json, created_at
+            FROM legacy_orders
+            WHERE lower(customer_email) = lower(?1)
+            ORDER BY created_at DESC, id DESC"""
+            [ toValue (String.trim email) ]
+            :: _ (Array LegacyOrderRow)
+        )
+      pure $ map
+        ( \r ->
+            { id: r.id
+            , orderNumber: r.order_number
+            , status: r.status
+            , totalTetri: r.total_tetri
+            , currency: r.currency
+            , itemsJson: r.items_json
+            , createdAt: Timestamp r.created_at
+            }
+        )
+        rows
+
+  , listAdminOrders: \{ limit, state } -> do
+      let safeLimit = clamp 1 200 limit
+      rows <- case state of
+        Just s | String.trim s /= "" ->
+          read db
+            ( selectOrdersWhere
+                "state = ?1"
+                ("ORDER BY created_at DESC, id DESC LIMIT " <> show safeLimit)
+                [ toValue (String.trim s) ]
+            )
+        _ ->
+          read db
+            ( selectOrdersWhere
+                "1 = 1"
+                ("ORDER BY created_at DESC, id DESC LIMIT " <> show safeLimit)
+                []
+            )
+      decodeOrderList rows
+
+  , listAdminActiveProducts: \{ limit } -> do
+      let safeLimit = clamp 1 200 limit
+      rows <- read db
+        ( query
+            """SELECT p.id, p.slug, p.artist, p.title, p.label, p.catno,
+                      p.price_tetri, p.stock,
+                      COALESCE((
+                        SELECT SUM(ol.quantity)
+                        FROM order_lines ol
+                        JOIN orders o ON o.id = ol.order_id
+                        WHERE ol.product_id = p.id
+                          AND o.state IN ('awaiting_bank_order', 'awaiting_payment')
+                      ), 0) AS reserved_online,
+                      p.cover_image_url, p.status
+            FROM products p
+            WHERE p.status = 'active'
+            ORDER BY p.updated_at DESC, p.slug ASC
+            LIMIT ?1"""
+            [ toValue safeLimit ]
+            :: _ (Array AdminProductRow)
+        )
+      pure $ map
+        ( \r ->
+            { id: r.id
+            , slug: r.slug
+            , artist: r.artist
+            , title: r.title
+            , label: r.label
+            , catno: r.catno
+            , priceTetri: r.price_tetri
+            , stock: r.stock
+            , reservedOnline: r.reserved_online
+            , coverImageUrl: r.cover_image_url
+            , status: r.status
+            }
+        )
+        rows
 
   , findOrderEmailContext: \orderId -> do
       { orderRows, lineRows } <- read db ado

@@ -9,7 +9,10 @@ module Server.ShopApi
   , handleAuthCode
   , handleAuthVerify
   , handleAuthLogout
+  , handleAuthMe
   , handleShopCronTick
+  , handleAdminOrdersList
+  , handleAdminProductsList
   , handleAdminOrderReady
   , handleAdminOrderPickup
   , handleAdminOrderCancel
@@ -429,6 +432,95 @@ handleAuthLogout env { cookieHeader } = do
     $ clearSessionCookie { secure: env.secureCookies }
     $ jsonResponse StatusOK { ok: true }
 
+type SerializedLegacyOrder =
+  { id :: String
+  , orderNumber :: String
+  , status :: String
+  , totalTetri :: Int
+  , currency :: String
+  , itemsJson :: String
+  , createdAt :: Number
+  }
+
+type SerializedOrderWithToken =
+  { id :: String
+  , orderNumber :: String
+  , accessToken :: String
+  , customerEmail :: String
+  , language :: String
+  , fulfilment :: String
+  , totalTetri :: Int
+  , totalGel :: String
+  , state :: String
+  , refundReason :: Maybe String
+  , paymentUrl :: Maybe String
+  , lines :: Array { productId :: String, unitPriceTetri :: Int, quantity :: Int }
+  , createdAt :: Number
+  }
+
+-- | `GET /api/auth/me`
+-- | Returns the active session, admin flag, live orders, and legacy WordPress orders.
+handleAuthMe :: ShopApiEnv -> { cookieHeader :: Maybe String } -> Aff ApiResponse
+handleAuthMe env { cookieHeader } =
+  lookupActiveSession env cookieHeader >>= case _ of
+    Nothing ->
+      pure $ noStore $ jsonResponse StatusOK
+        { ok: true
+        , authenticated: false
+        , email: Nothing :: Maybe String
+        , isAdmin: false
+        , orders: [] :: Array SerializedOrderWithToken
+        , legacyOrders: [] :: Array SerializedLegacyOrder
+        }
+    Just session -> do
+      orders <- env.queries.listOrdersByCustomerEmail session.email
+      legacyOrders <- env.queries.listLegacyOrdersByCustomerEmail session.email
+      pure $ noStore $ jsonResponse StatusOK
+        { ok: true
+        , authenticated: true
+        , email: Just session.email
+        , isAdmin: session.isAdmin
+        , orders: map serializeOrderWithToken orders
+        , legacyOrders: map
+            ( \lo ->
+                { id: lo.id
+                , orderNumber: lo.orderNumber
+                , status: lo.status
+                , totalTetri: lo.totalTetri
+                , currency: lo.currency
+                , itemsJson: lo.itemsJson
+                , createdAt: Time.toEpochMs lo.createdAt
+                }
+            )
+            legacyOrders
+        }
+
+-- | `GET /api/admin/orders`
+handleAdminOrdersList
+  :: ShopApiEnv
+  -> { limit :: Int, state :: Maybe String, cookieHeader :: Maybe String, authHeader :: Maybe String }
+  -> Aff ApiResponse
+handleAdminOrdersList env { limit, state, cookieHeader, authHeader } =
+  withAdminGuard env { cookieHeader, authHeader } do
+    orders <- env.queries.listAdminOrders { limit, state }
+    pure $ noStore $ jsonResponse StatusOK
+      { ok: true
+      , orders: map serializeOrderWithToken orders
+      }
+
+-- | `GET /api/admin/products`
+handleAdminProductsList
+  :: ShopApiEnv
+  -> { limit :: Int, cookieHeader :: Maybe String, authHeader :: Maybe String }
+  -> Aff ApiResponse
+handleAdminProductsList env { limit, cookieHeader, authHeader } =
+  withAdminGuard env { cookieHeader, authHeader } do
+    products <- env.queries.listAdminActiveProducts { limit }
+    pure $ noStore $ jsonResponse StatusOK
+      { ok: true
+      , products
+      }
+
 -- | Runs the periodic shop maintenance tick inline (for `/api/cron`) and prunes expired
 -- | sessions and out-of-window login codes best-effort.
 handleShopCronTick :: ShopApiEnv -> Aff CronSummary
@@ -691,6 +783,45 @@ serializeOrder
 serializeOrder order =
   { id: order.id
   , orderNumber: order.orderNumber
+  , customerEmail: order.customerEmail
+  , language: languageCode order.language
+  , fulfilment: fulfilmentCode order.fulfilment
+  , totalTetri: Money.toTetri order.total
+  , totalGel: Money.formatGel order.total
+  , state: orderStateCode order.state
+  , refundReason: refundReasonCode order.state
+  , paymentUrl: if isUnpaid order.state then order.paymentUrl else Nothing
+  , lines: map
+      ( \line ->
+          { productId: line.productId
+          , unitPriceTetri: Money.toTetri line.unitPrice
+          , quantity: line.quantity
+          }
+      )
+      order.lines
+  , createdAt: Time.toEpochMs order.createdAt
+  }
+
+serializeOrderWithToken
+  :: OrderRecord
+  -> { id :: String
+     , orderNumber :: String
+     , accessToken :: String
+     , customerEmail :: String
+     , language :: String
+     , fulfilment :: String
+     , totalTetri :: Int
+     , totalGel :: String
+     , state :: String
+     , refundReason :: Maybe String
+     , paymentUrl :: Maybe String
+     , lines :: Array { productId :: String, unitPriceTetri :: Int, quantity :: Int }
+     , createdAt :: Number
+     }
+serializeOrderWithToken order =
+  { id: order.id
+  , orderNumber: order.orderNumber
+  , accessToken: order.accessToken
   , customerEmail: order.customerEmail
   , language: languageCode order.language
   , fulfilment: fulfilmentCode order.fulfilment

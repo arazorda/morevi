@@ -13,7 +13,7 @@ import Prelude
 
 import Data.Array as Array
 import Data.Either (Either(..))
-import Data.Foldable (foldl)
+import Data.Foldable (foldl, sum)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Effect (Effect)
 import Effect.Aff (Aff)
@@ -601,6 +601,44 @@ mkShopQueries stateRef =
       st <- Ref.read stateRef
       let email = normalizeEmail rawEmail
       pure (Array.filter (\o -> normalizeEmail o.customerEmail == email) st.orders)
+
+  , listLegacyOrdersByCustomerEmail: \_ -> pure []
+
+  , listAdminOrders: \{ limit } -> liftEffect do
+      st <- Ref.read stateRef
+      pure (Array.take (clamp 1 200 limit) st.orders)
+
+  , listAdminActiveProducts: \{ limit } -> liftEffect do
+      st <- Ref.read stateRef
+      let
+        active = Array.take (clamp 1 200 limit) (Array.filter (\p -> p.status == "active") st.products)
+        reservedFor pid =
+          sum
+            ( Array.mapMaybe
+                ( \o ->
+                    if isUnpaid o.state then
+                      Just (sum (map _.quantity (Array.filter (\l -> l.productId == pid) o.lines)))
+                    else
+                      Nothing
+                )
+                st.orders
+            )
+      pure $ map
+        ( \p ->
+            { id: p.id
+            , slug: p.slug
+            , artist: p.artist
+            , title: p.title
+            , label: p.label
+            , catno: ""
+            , priceTetri: p.priceTetri
+            , stock: p.stock
+            , reservedOnline: reservedFor p.id
+            , coverImageUrl: ""
+            , status: p.status
+            }
+        )
+        active
 
   , findOrderEmailContext: \orderId -> liftEffect do
       st <- Ref.read stateRef

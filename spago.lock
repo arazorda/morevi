@@ -219,8 +219,10 @@
             "now",
             "npm",
             "nullable",
+            "ordered-collections",
             "parallel",
             "prelude",
+            "react-basic",
             "react-basic-dom",
             "react-basic-hooks",
             "strings",
@@ -228,6 +230,9 @@
             "tanstack-start",
             "tuples",
             "turso",
+            "web-events",
+            "web-html",
+            "web-storage",
             "yoga-json"
           ]
         },
