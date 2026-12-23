@@ -6,7 +6,7 @@ import Data.Array as Array
 import Data.Maybe (Maybe(..))
 import Morevi.Cart (CartLine, lineTotal, linesTotal, orderTotal)
 import Morevi.Fulfilment (Fulfilment(..), fulfilmentCost)
-import Morevi.Money (Money, isValid, toTetri)
+import Morevi.Money (Money(..), isValid, toTetri)
 import Morevi.Money as Money
 import Morevi.Money.Proofs (addAssociativeJust, addMatchesInt, addMaybe, addOverflowRight, addValidResult, addZeroRight, multiplyMatchesInt, sumSnocFree)
 import Proof (Theorem, by, holds, qed, theorem, (===), (==>))
@@ -52,13 +52,26 @@ orderTotalIsLinesPlusFulfilment lines fulfilment subtotal =
     (linesTotal lines === Just subtotal ==> (orderTotal lines fulfilment === Money.add subtotal (fulfilmentCost fulfilment)))
     qed
 
+linesTotalNormalized :: Array CartLine -> Money -> Theorem
+linesTotalNormalized lines subtotal =
+  theorem (linesTotal lines === Just subtotal ==> (Money (toTetri subtotal + 0) === subtotal))
+    case Array.uncons lines of
+      Nothing -> qed
+      Just { head, tail } -> case lineTotal head of
+        Nothing -> qed
+        Just lt -> case linesTotal tail of
+          Nothing -> qed
+          Just rest -> case Money.add lt rest of
+            Nothing -> qed
+            Just _ -> qed
+
 -- | For pickup, fulfilment costs nothing, so the order total equals the lines total.
 orderTotalPickupEqualsLines :: Array CartLine -> Theorem
 orderTotalPickupEqualsLines lines =
   theorem (orderTotal lines Pickup === linesTotal lines)
     case linesTotal lines of
       Nothing -> qed
-      Just subtotal -> by [ linesTotalValid lines subtotal, addZeroRight subtotal ]
+      Just subtotal -> by [ linesTotalValid lines subtotal, linesTotalNormalized lines subtotal, addZeroRight subtotal ]
 
 linesTotalMatchesInt :: Array CartLine -> Money -> Theorem
 linesTotalMatchesInt lines subtotal =

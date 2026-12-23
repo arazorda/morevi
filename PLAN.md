@@ -242,10 +242,10 @@ What follows from it:
 
 ## purescript-prove
 
-Morevi uses commit `497445a`, which has the two things we needed plus subsequent Lean (`claim`,
-bounded `Int`/`Char` case splitting, per-theorem caching), concurrent (Source-DPOR,
-`requestUnreliably`, `partition`), Turso-model (`RETURNING`, `upsert`, FK delete actions, `outside`),
-and state-machine fixes:
+Morevi uses commit `0cf6b25`, which has the two things we needed plus subsequent Lean (`claim`,
+`JSInt`/array-bounds soundness, bounded `Int`/`Char` case splitting, per-theorem caching), concurrent
+(Source-DPOR, `requestUnreliably`, `partition`), Turso-model (`RETURNING`, `upsert`, FK delete actions,
+`outside`), and state-machine fixes:
 
 1. **A model of Turso**, `prove-turso`: batches that happen completely or not at all, compared with
    `sqld` in its tests.
@@ -277,7 +277,7 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 | | A test of a build for Vercel | Our skeleton + E2E tests show it | Optional |
 | Compiler fork | Done on `lazy-imports` (`2cb1e014`): `Uint8Array`/`Buffer`, `Nullable` optional fields (`sharp`), `node:*` (`node:crypto`), `purs graph --npm-worker`, qualified `import npm` property-chain reads, and monorepo `@types/node` resolution | Zero handwritten JS FFI in `morevi` | Done |
 | | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
-| `purescript-prove` | Updated to `5728fa6b` (bounded `Int`/`Char` Lean splitting, `RETURNING *`, termination hygiene, `Array.unsnoc` models, guarded `Maybe` simp rules, safe `ps_plain`, DPOR/CLI fixes) | — | Done |
+| `purescript-prove` | Updated to `0cf6b25` (`JSInt`/array-bounds soundness, `JSInt` arithmetic/uncons Lean tactics, bounded `Int`/`Char` Lean splitting, `RETURNING *`, termination hygiene, `Array.unsnoc` models, guarded `Maybe` simp rules, safe `ps_plain`, DPOR/CLI performance & contract fixes) | — | Done |
 | `react-basic-dom` fork | Nothing found, but so far we only built with it | | |
 | `purs-backend-es`, not ours | Copy the JavaScript that the fork generates | `scripts/build` copies it | Optional |
 | `purs-tidy`, not ours | Read npm imports | Those files aren't formatted | Optional |

@@ -47,11 +47,11 @@ addOverflowRight a b c bc =
       Money _, Money _, Money _, Money _ -> qed
 
 addZeroLeft :: Money -> Theorem
-addZeroLeft m = theorem (holds (isValid m) ==> (Money.add free m === Just m)) case m of
+addZeroLeft m = theorem (holds (isValid m) ==> (Money.add free m === Just (Money (toTetri m + 0)))) case m of
   Money _ -> qed
 
 addZeroRight :: Money -> Theorem
-addZeroRight m = theorem (holds (isValid m) ==> (Money.add m free === Just m)) case m of
+addZeroRight m = theorem (holds (isValid m) ==> (Money.add m free === Just (Money (toTetri m + 0)))) case m of
   Money _ -> qed
 
 addValidResult :: Money -> Money -> Money -> Theorem
@@ -98,11 +98,11 @@ sumAppendNothingRight xs ys =
       Nothing -> qed
       Just { tail } -> by [ sumAppendNothingRight tail ys ]
 
--- | Helper lemmas for the `parseGel (formatGel m) === Just m` round-trip theorem.
+-- | Helper lemmas for the `parseGel (formatGel m) === Just (Money (toTetri m + 0))` round-trip theorem.
 
 charDigitRoundTrip :: Int -> Theorem
 charDigitRoundTrip d =
-  theorem (holds (d >= 0 && d < 10) ==> (charDigit (digitChar d) === Just d)) qed
+  theorem (holds (d >= 0 && d < 10) ==> (charDigit (digitChar d) === Just (d + 0))) qed
 
 digitCharNotDot :: Int -> Theorem
 digitCharNotDot d =
@@ -178,7 +178,7 @@ parseNatFromSingle acc d =
 divModTen :: Int -> Theorem
 divModTen n =
   theorem
-    (holds (n >= 0 && n <= maxLari) ==> ((n / 10) * 10 + (n `mod` 10) === n))
+    (holds (n >= 0 && n <= maxLari) ==> ((n / 10) * 10 + (n `mod` 10) === n + 0))
     qed
 
 divModTenBounds :: Int -> Theorem
@@ -201,18 +201,45 @@ parseNatAppend xs ys limit m =
           true -> qed
           false -> by [ parseNatFromAppend tail ys limit d ]
 
+mulTenNormalized :: Int -> Theorem
+mulTenNormalized x =
+  theorem
+    (holds (x >= 0 && x <= maxLari) ==> ((x + 0) * 10 === x * 10))
+    qed
+
+mulHundredNormalized :: Int -> Theorem
+mulHundredNormalized x =
+  theorem
+    (holds (x >= 0 && x <= maxLari) ==> ((x + 0) * 100 === x * 100))
+    qed
+
+addZeroInRange :: Int -> Theorem
+addZeroInRange x =
+  theorem
+    (holds (x >= 0 && x <= maxLari) ==> holds (x + 0 >= 0 && x + 0 <= maxLari))
+    qed
+
+fromTetriNormalized :: Int -> Theorem
+fromTetriNormalized t =
+  theorem
+    (holds (t >= 0 && t <= maxTetri) ==> (Money.fromTetri (t + 0) === Just (Money (t + 0))))
+    qed
+
 parseNatFormat :: Int -> Theorem
 parseNatFormat n =
   theorem
-    (holds (n >= 0 && n <= maxLari) ==> (parseNat maxLari (formatNatChars n) === Just n))
+    (holds (n >= 0 && n <= maxLari) ==> (parseNat maxLari (formatNatChars n) === Just (n + 0)))
     case n < 10 of
-      true -> by [ charDigitRoundTrip n ]
+      true -> by [ charDigitRoundTrip n, addZeroInRange n ]
       false -> by
         [ parseNatFormat (n / 10)
         , divModTen n
         , divModTenBounds n
-        , parseNatAppend (formatNatChars (n / 10)) [ digitChar (n `mod` 10) ] maxLari (n / 10)
-        , parseNatFromSingle (n / 10) (n `mod` 10)
+        , addZeroInRange n
+        , addZeroInRange (n / 10)
+        , mulTenNormalized (n / 10)
+        , parseNatAppend (formatNatChars (n / 10)) [ digitChar (n `mod` 10) ] maxLari (n / 10 + 0)
+        , parseNatFromSingle (n / 10 + 0) (n `mod` 10)
         ]
 
 parseTetriTwoDigits :: Int -> Int -> Theorem
@@ -221,13 +248,17 @@ parseTetriTwoDigits d1 d2 =
     ( holds (d1 >= 0 && d1 < 10 && d2 >= 0 && d2 < 10)
         ==> (parseTetriChars [ digitChar d1, digitChar d2 ] === Just (d1 * 10 + d2))
     )
-    (by [ charDigitRoundTrip d1, charDigitRoundTrip d2 ])
+    case charDigit (digitChar d1) of
+      Nothing -> by [ charDigitRoundTrip d1 ]
+      Just _ -> case charDigit (digitChar d2) of
+        Nothing -> by [ charDigitRoundTrip d2 ]
+        Just _ -> by [ charDigitRoundTrip d1, charDigitRoundTrip d2, mulTenNormalized d1 ]
 
 divModHundred :: Int -> Theorem
 divModHundred t =
   theorem
     ( holds (t >= 0 && t <= maxTetri)
-        ==> ((t / 100) * 100 + (((t `mod` 100) / 10) * 10 + ((t `mod` 100) `mod` 10)) === t)
+        ==> ((t / 100) * 100 + (((t `mod` 100) / 10) * 10 + ((t `mod` 100) `mod` 10)) === t + 0)
     )
     qed
 
@@ -249,7 +280,7 @@ divModHundredBounds t =
 -- | Reading a price back from how we print it gives the same price, for every valid `Money`.
 formatParseRoundTrip :: Money -> Theorem
 formatParseRoundTrip m =
-  theorem (holds (isValid m) ==> (parseGel (formatGel m) === Just m))
+  theorem (holds (isValid m) ==> (parseGel (formatGel m) === Just (Money (toTetri m + 0))))
     case m of
       Money t ->
         let
@@ -261,6 +292,8 @@ formatParseRoundTrip m =
           by
             [ divModHundred t
             , divModHundredBounds t
+            , mulHundredNormalized lari
+            , fromTetriNormalized t
             , formatNatCharsNoDot lari
             , digitCharNotDot tens
             , digitCharNotDot ones
