@@ -1,0 +1,36 @@
+package:
+  name: wordpress
+  description: WooCommerce REST API v3 client for resumable WordPress products, customers, and legacy orders import
+  dependencies:
+    - aff
+    - arrays
+    - bifunctors
+    - datetime
+    - effect
+    - either
+    - fetch
+    - foreign
+    - http-methods
+    - integers
+    - maybe
+    - newtype
+    - node-buffer
+    - now
+    - parallel
+    - prelude
+    - strings
+    - yoga-json
+  test:
+    main: Test.WordPress.Main
+    dependencies:
+      - exceptions
+      - foldable-traversable
+      - foreign-object
+      - node-event-emitter
+      - node-http
+      - node-net
+      - node-streams
+      - refs
+      - spec
+      - spec-node
+      - tuples

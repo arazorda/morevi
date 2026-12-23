@@ -18,6 +18,7 @@ import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
 import Test.Turso.Import as Import
 import Test.Turso.Shop as Shop
+import Test.Turso.WpImport as WpImport
 import Turso (Batch, Database, Violation(..), Write, execute, query, read, toValue, violation, write)
 
 main :: Effect Unit
@@ -83,6 +84,7 @@ spec db = do
 
   Shop.spec db
   Import.spec db
+  WpImport.spec db
 
 items :: forall access. Batch access (Array { id :: Int, stock :: Int })
 items = query "SELECT id, stock FROM test_item ORDER BY id" []

@@ -18,17 +18,20 @@ module Client.Api
   , SoldInShopOutcomeDto(..)
   , adminCancelImportRun
   , adminCancelOrder
+  , adminCancelWpRun
   , adminFetchAlerts
   , adminFetchDiscogsFolders
   , adminFetchDiscogsRuns
   , adminFetchDrafts
   , adminFetchOrders
   , adminFetchProducts
+  , adminFetchWpRuns
   , adminMarkOrderPickedUp
   , adminMarkOrderReady
   , adminPublishDraft
   , adminSoldInShop
   , adminStartDiscogsImport
+  , adminStartWpImport
   , adminUpdateDraft
   , authLogout
   , authMe
@@ -365,6 +368,19 @@ adminStartDiscogsImport payload = do
 adminCancelImportRun :: { runId :: String, reason :: String } -> Aff (Either { code :: String, message :: String } DiscogsRunDto)
 adminCancelImportRun { runId, reason } = do
   res :: Either _ { run :: DiscogsRunDto } <- postJson ("/api/admin/discogs/runs/" <> runId <> "/cancel") { reason }
+  pure (map _.run res)
+
+adminFetchWpRuns :: Aff (Either { code :: String, message :: String } { configured :: Boolean, host :: String, activeRun :: Maybe DiscogsRunDto, runs :: Array DiscogsRunDto })
+adminFetchWpRuns = getJson "/api/admin/wordpress/runs?limit=20"
+
+adminStartWpImport :: Aff (Either { code :: String, message :: String } DiscogsRunDto)
+adminStartWpImport = do
+  res :: Either _ { run :: DiscogsRunDto } <- postJson "/api/admin/wordpress/import" {}
+  pure (map _.run res)
+
+adminCancelWpRun :: { runId :: String, reason :: String } -> Aff (Either { code :: String, message :: String } DiscogsRunDto)
+adminCancelWpRun { runId, reason } = do
+  res :: Either _ { run :: DiscogsRunDto } <- postJson ("/api/admin/wordpress/runs/" <> runId <> "/cancel") { reason }
   pure (map _.run res)
 
 adminFetchDrafts :: Aff (Either { code :: String, message :: String } { drafts :: Array DraftProductDto, categories :: Array CategorySummaryDto })

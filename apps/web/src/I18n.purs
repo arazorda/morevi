@@ -166,6 +166,7 @@ type Copy =
   , tabAlerts :: String
   , tabShopSales :: String
   , tabDiscogs :: String
+  , tabWordPress :: String
   , tabDrafts :: String
   , refreshBtn :: String
   , markReadyBtn :: String
@@ -181,6 +182,8 @@ type Copy =
   , discogsFoldersHeading :: String
   , startImportBtn :: String
   , discogsRunsHeading :: String
+  , wordpressHeading :: String
+  , wordpressNotConfigured :: String
   , cancelRunBtn :: String
   , draftsHeading :: String
   , noDrafts :: String
@@ -284,6 +287,7 @@ copy = case _ of
     , tabAlerts: "გაფრთხილებები"
     , tabShopSales: "მაღაზიაში გაყიდვა"
     , tabDiscogs: "Discogs იმპორტი"
+    , tabWordPress: "WordPress იმპორტი"
     , tabDrafts: "დრაფტები"
     , refreshBtn: "განახლება"
     , markReadyBtn: "მზადაა გასატანად"
@@ -299,6 +303,8 @@ copy = case _ of
     , discogsFoldersHeading: "Discogs ფოლდერები"
     , startImportBtn: "იმპორტის დაწყება"
     , discogsRunsHeading: "იმპორტის გაშვებები"
+    , wordpressHeading: "WordPress / WooCommerce მიგრაცია"
+    , wordpressNotConfigured: "WordPress API პარამეტრები ჯერ არ არის კონფიგურირებული."
     , cancelRunBtn: "გაჩერება"
     , draftsHeading: "იმპორტირებული დრაფტები"
     , noDrafts: "განსახილველი დრაფტები არ არის."
@@ -399,6 +405,7 @@ copy = case _ of
     , tabAlerts: "Alerts"
     , tabShopSales: "In-Shop Sales"
     , tabDiscogs: "Discogs Import"
+    , tabWordPress: "WordPress Import"
     , tabDrafts: "Drafts"
     , refreshBtn: "Refresh"
     , markReadyBtn: "Mark Ready"
@@ -414,6 +421,8 @@ copy = case _ of
     , discogsFoldersHeading: "Discogs folders"
     , startImportBtn: "Start import"
     , discogsRunsHeading: "Import runs"
+    , wordpressHeading: "WordPress / WooCommerce Migration"
+    , wordpressNotConfigured: "WordPress API credentials are not configured."
     , cancelRunBtn: "Cancel"
     , draftsHeading: "Imported drafts"
     , noDrafts: "No drafts waiting for review."

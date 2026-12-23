@@ -16,17 +16,20 @@ import Client.Api
   , SoldInShopOutcomeDto(..)
   , adminCancelImportRun
   , adminCancelOrder
+  , adminCancelWpRun
   , adminFetchAlerts
   , adminFetchDiscogsFolders
   , adminFetchDiscogsRuns
   , adminFetchDrafts
   , adminFetchOrders
   , adminFetchProducts
+  , adminFetchWpRuns
   , adminMarkOrderPickedUp
   , adminMarkOrderReady
   , adminPublishDraft
   , adminSoldInShop
   , adminStartDiscogsImport
+  , adminStartWpImport
   , adminUpdateDraft
   , authMe
   )
@@ -65,6 +68,7 @@ data AdminTab
   | TabAlerts
   | TabShopSales
   | TabDiscogs
+  | TabWordPress
   | TabDrafts
 
 derive instance Eq AdminTab
@@ -129,6 +133,7 @@ mkAdminPage _ = reactComponent "AdminDashboardPage" \_ -> React.do
   products /\ setProducts <- useState' ([] :: Array AdminProductDto)
   folders /\ setFolders <- useState' ([] :: Array DiscogsFolderDto)
   runs /\ setRuns <- useState' ([] :: Array DiscogsRunDto)
+  wpInfo /\ setWpInfo <- useState' ({ configured: false, host: "", runs: ([] :: Array DiscogsRunDto) })
   drafts /\ setDrafts <- useState' ([] :: Array DraftProductDto)
   editing /\ setEditing <- useState' (Nothing :: Maybe DraftFormState)
   let
@@ -174,6 +179,13 @@ mkAdminPage _ = reactComponent "AdminDashboardPage" \_ -> React.do
                 Left err -> setWarn err.message
               case rRes of
                 Right r -> setRuns r.runs
+                Left err -> setErr err.message
+          TabWordPress -> do
+            res <- adminFetchWpRuns
+            liftEffect do
+              setBusy false
+              case res of
+                Right r -> setWpInfo { configured: r.configured, host: r.host, runs: r.runs }
                 Left err -> setErr err.message
           TabDrafts -> do
             res <- adminFetchDrafts
@@ -249,6 +261,7 @@ mkAdminPage _ = reactComponent "AdminDashboardPage" \_ -> React.do
                                 , tabBtn TabAlerts text.tabAlerts tab switchTab
                                 , tabBtn TabShopSales text.tabShopSales tab switchTab
                                 , tabBtn TabDiscogs text.tabDiscogs tab switchTab
+                                , tabBtn TabWordPress text.tabWordPress tab switchTab
                                 , tabBtn TabDrafts text.tabDrafts tab switchTab
                                 ]
                             }
@@ -344,6 +357,31 @@ mkAdminPage _ = reactComponent "AdminDashboardPage" \_ -> React.do
                                         Right _ -> do
                                           setOk ("Cancelled " <> rid)
                                           loadTab TabDiscogs
+                                        Left err -> do
+                                          setBusy false
+                                          setErr err.message
+                                }
+                            TabWordPress ->
+                              renderWordPressTab text busy wpInfo
+                                { onStart: do
+                                    setBusy true
+                                    launchAff_ do
+                                      res <- adminStartWpImport
+                                      liftEffect case res of
+                                        Right run -> do
+                                          setOk ("WordPress " <> run.id <> " (" <> run.state <> ", +" <> show run.createdCount <> ")")
+                                          loadTab TabWordPress
+                                        Left err -> do
+                                          setBusy false
+                                          setErr err.message
+                                , onCancelRun: \rid -> do
+                                    setBusy true
+                                    launchAff_ do
+                                      res <- adminCancelWpRun { runId: rid, reason: "Cancelled in admin UI" }
+                                      liftEffect case res of
+                                        Right _ -> do
+                                          setOk ("Cancelled " <> rid)
+                                          loadTab TabWordPress
                                         Left err -> do
                                           setBusy false
                                           setErr err.message
@@ -707,6 +745,80 @@ renderDiscogsTab text busy folders runs actions =
                                   , children:
                                       [ R.td_
                                           [ R.strong_ [ R.text (r.username <> " / #" <> show r.folderId) ]
+                                          , if r.lastError /= "" then
+                                              R.div { className: "muted", children: [ R.text r.lastError ] }
+                                            else
+                                              mempty
+                                          ]
+                                      , R.td_ [ R.span { className: "badge", children: [ R.text r.state ] } ]
+                                      , R.td_ [ R.text ("+" <> show r.createdCount <> " / skip " <> show r.skippedCount) ]
+                                      , R.td_
+                                          [ if r.state == "running" then
+                                              R.button
+                                                { type: "button"
+                                                , className: "btn btn-danger btn-sm"
+                                                , disabled: busy
+                                                , onClick: handler_ (actions.onCancelRun r.id)
+                                                , children: [ R.text text.cancelRunBtn ]
+                                                }
+                                            else
+                                              mempty
+                                          ]
+                                      ]
+                                  }
+                            )
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+
+renderWordPressTab
+  :: Copy
+  -> Boolean
+  -> { configured :: Boolean, host :: String, runs :: Array DiscogsRunDto }
+  -> { onStart :: Effect Unit, onCancelRun :: String -> Effect Unit }
+  -> JSX
+renderWordPressTab text busy wpInfo actions =
+  R.div
+    { className: "stack"
+    , children:
+        [ R.section
+            { className: "card stack"
+            , children:
+                [ R.div
+                    { className: "row-between"
+                    , children:
+                        [ R.div_
+                            [ R.h2_ [ R.text text.wordpressHeading ]
+                            , R.p { className: "muted", children: [ R.text (if wpInfo.configured then wpInfo.host else text.wordpressNotConfigured) ] }
+                            ]
+                        , R.button
+                            { type: "button"
+                            , className: "btn btn-primary btn-sm"
+                            , disabled: busy || not wpInfo.configured
+                            , onClick: handler_ actions.onStart
+                            , children: [ R.text text.startImportBtn ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        , R.section
+            { className: "card"
+            , children:
+                [ R.h2_ [ R.text text.discogsRunsHeading ]
+                , R.table
+                    { className: "table"
+                    , children:
+                        [ R.tbody_
+                            ( wpInfo.runs <#> \r ->
+                                R.tr
+                                  { key: r.id
+                                  , children:
+                                      [ R.td_
+                                          [ R.strong_ [ R.text r.username ]
                                           , if r.lastError /= "" then
                                               R.div { className: "muted", children: [ R.text r.lastError ] }
                                             else

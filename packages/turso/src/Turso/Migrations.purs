@@ -34,6 +34,10 @@ migrations =
     , name: "0002_discogs_import"
     , statements: discogsImportStatements
     }
+  , { version: 3
+    , name: "0003_wordpress_import"
+    , statements: wordpressImportStatements
+    }
   ]
 
 -- | Ensures `schema_migrations` exists and applies any pending migrations in version order.
@@ -309,4 +313,14 @@ discogsImportStatements =
   , "ALTER TABLE import_runs ADD COLUMN lease_token TEXT"
   , "ALTER TABLE import_runs ADD COLUMN leased_until INTEGER"
   , "ALTER TABLE import_runs ADD COLUMN last_error TEXT NOT NULL DEFAULT ''"
+  ]
+
+-- | Additive Phase 5 schema: `products.legacy_wp_id` unique deduplication index and
+-- | `url_redirects(new_path)` lookup index. `customers`, `legacy_orders`, and `url_redirects`
+-- | already exist from `0001_shop_core`.
+wordpressImportStatements :: Array String
+wordpressImportStatements =
+  [ "ALTER TABLE products ADD COLUMN legacy_wp_id INTEGER"
+  , "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_legacy_wp_id ON products (legacy_wp_id)"
+  , "CREATE INDEX IF NOT EXISTS idx_url_redirects_new_path ON url_redirects (new_path)"
   ]

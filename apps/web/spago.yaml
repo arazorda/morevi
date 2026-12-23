@@ -40,6 +40,7 @@ package:
     - web-events
     - web-html
     - web-storage
+    - wordpress
     - yoga-json
   test:
     main: Test.Web.ShopHarness

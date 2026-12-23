@@ -233,6 +233,7 @@
             "web-events",
             "web-html",
             "web-storage",
+            "wordpress",
             "yoga-json"
           ]
         },
@@ -291,6 +292,46 @@
             "refs",
             "spec",
             "spec-node"
+          ]
+        }
+      },
+      "wordpress": {
+        "path": "packages/wordpress",
+        "core": {
+          "dependencies": [
+            "aff",
+            "arrays",
+            "bifunctors",
+            "datetime",
+            "effect",
+            "either",
+            "fetch",
+            "foreign",
+            "http-methods",
+            "integers",
+            "maybe",
+            "newtype",
+            "node-buffer",
+            "now",
+            "parallel",
+            "prelude",
+            "strings",
+            "yoga-json"
+          ]
+        },
+        "test": {
+          "dependencies": [
+            "exceptions",
+            "foldable-traversable",
+            "foreign-object",
+            "node-event-emitter",
+            "node-http",
+            "node-net",
+            "node-streams",
+            "refs",
+            "spec",
+            "spec-node",
+            "tuples"
           ]
         }
       }

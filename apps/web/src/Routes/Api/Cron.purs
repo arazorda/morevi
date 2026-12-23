@@ -21,6 +21,8 @@ import Server.ImportRuntime (resolveOptionalImportApiEnv)
 import Server.ShopApi (handleShopCronTick)
 import Server.ShopRuntime (resolveOptionalShopApiEnv)
 import Server.Vercel (getBackgroundRunCount, recordBackgroundRun, scheduleWaitUntil)
+import Server.WpImportApi (WpCronSummary, handleWpCronStep)
+import Server.WpImportRuntime (resolveOptionalWpImportApiEnv)
 import TanStack.Start
   ( ApiContext
   , ApiResponse
@@ -113,6 +115,16 @@ handleCron { request } = do
               Nothing -> pure Nothing
               Just importEnv -> Just <$> liftAff (handleDiscogsCronStep importEnv)
 
+        -- When `WP_HOST`/`WP_KEY`/`WP_SECRET` and `TURSO_DATABASE_URL` are configured,
+        -- advance any active WordPress migration run by one bounded chunk.
+        wordpressImport :: Maybe WpCronSummary <-
+          if shouldInspect then
+            pure Nothing
+          else
+            resolveOptionalWpImportApiEnv request >>= case _ of
+              Nothing -> pure Nothing
+              Just wpEnv -> Just <$> liftAff (handleWpCronStep wpEnv)
+
         bgCount <- getBackgroundRunCount
         recentRuns <- case shouldInspect, mDb of
           true, Just db -> do
@@ -132,6 +144,7 @@ handleCron { request } = do
               , recentRuns
               , shopCron
               , discogsImport
+              , wordpressImport
               }
 
 apiRoute :: CompiledApiRouteSpec
