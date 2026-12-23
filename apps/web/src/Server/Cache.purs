@@ -4,8 +4,6 @@ module Server.Cache
   , InvalidationResult
   , publicCacheHeaders
   , notFoundCacheHeaders
-  , setPublicCacheHeaders
-  , setNotFoundCacheHeaders
   , invalidateCacheTags
   , invalidateCacheTagsAff
   ) where
@@ -15,7 +13,6 @@ import Prelude
 import Control.Parallel (parOneOf)
 import Data.Array (drop, null, take)
 import Data.Either (Either(..))
-import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String as String
 import Data.Time.Duration (Milliseconds(..))
@@ -26,7 +23,7 @@ import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
 import JSURI (encodeURIComponent)
 import Node.Process as Process
-import TanStack.Start (ServerM, setResponseHeader)
+import TanStack.Start (ServerM)
 import Yoga.JSON as JSON
 
 -- | Vercel's `/v1/edge-cache/invalidate-by-tags` accepts at most 16 tags per request.
@@ -71,17 +68,6 @@ notFoundCacheHeaders = publicCacheHeaders
   , staleWhileRevalidate: 300
   , tags: [ "catalogue" ]
   }
-
--- | Set Vercel CDN + browser revalidation headers and cache tags.
--- | Call ONLY after data has succeeded so error responses are never cached.
-setPublicCacheHeaders :: PublicCacheSpec -> ServerM Unit
-setPublicCacheHeaders spec =
-  traverse_ (\(Tuple k v) -> setResponseHeader k v) (publicCacheHeaders spec)
-
--- | Set short TTL + `catalogue` tag on 404 responses inside `ServerM`.
-setNotFoundCacheHeaders :: ServerM Unit
-setNotFoundCacheHeaders =
-  traverse_ (\(Tuple k v) -> setResponseHeader k v) notFoundCacheHeaders
 
 -- | Invalidate Vercel CDN cache entries via `/v1/edge-cache/invalidate-by-tags`,
 -- | chunking past Vercel's 16-tag-per-request limit and catching network failures.

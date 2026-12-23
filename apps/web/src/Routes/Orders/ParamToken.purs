@@ -54,7 +54,7 @@ mkOrderPage api = reactComponent "OrderStatusPage" \_ -> React.do
   errMsg /\ setErrMsg <- useState' (Nothing :: Maybe String)
   let
     text = copy locale
-    shouldReconcile = search.reconcile == Just "1"
+    shouldReconcile = search.reconcile == Just 1
 
     loadOrder :: Boolean -> Effect Unit
     loadOrder doReconcile = do

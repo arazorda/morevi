@@ -273,11 +273,11 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 
 | Where | What | Until then | Needed by |
 |---|---|---|---|
-| `purescript-react-tanstack-start` | Done on `main` (`dc92a44`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`, `PublicServerM` / `createPublicGetFn`, pure HTTP cookies, and `runTestApiRoute` | — | Done |
+| `purescript-react-tanstack-start` | Done on `main` (`b3943e0`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`, `PublicServerM` / dynamic `createPublicGetFn`, `purs-backend-es` hoisted server-export pruning, numeric `SearchCodec` coercion, pure HTTP cookies, and `runTestApiRoute` | — | Done |
 | | A test of a build for Vercel | Our skeleton + E2E tests show it | Optional |
-| Compiler fork | Done on `lazy-imports` (`4289dd39`): `Uint8Array`/`Buffer`, `Nullable` optional fields (`sharp`), `node:*` (`node:crypto`), and `purs graph --npm-worker` | Zero handwritten JS FFI in `morevi` | Done |
+| Compiler fork | Done on `lazy-imports` (`2cb1e014`): `Uint8Array`/`Buffer`, `Nullable` optional fields (`sharp`), `node:*` (`node:crypto`), `purs graph --npm-worker`, qualified `import npm` property-chain reads, and monorepo `@types/node` resolution | Zero handwritten JS FFI in `morevi` | Done |
 | | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |
-| `purescript-prove` | Updated to `497445a` (bounded `Int`/`Char` Lean splitting, `RETURNING *`, DPOR/CLI fixes) | — | Done |
+| `purescript-prove` | Updated to `5728fa6b` (bounded `Int`/`Char` Lean splitting, `RETURNING *`, termination hygiene, `Array.unsnoc` models, guarded `Maybe` simp rules, safe `ps_plain`, DPOR/CLI fixes) | — | Done |
 | `react-basic-dom` fork | Nothing found, but so far we only built with it | | |
 | `purs-backend-es`, not ours | Copy the JavaScript that the fork generates | `scripts/build` copies it | Optional |
 | `purs-tidy`, not ours | Read npm imports | Those files aren't formatted | Optional |

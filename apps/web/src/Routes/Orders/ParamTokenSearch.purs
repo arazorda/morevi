@@ -5,15 +5,15 @@ module Routes.Orders.ParamTokenSearch
   ) where
 
 import Data.Maybe (Maybe)
-import TanStack.Router (SearchCodec, optionalParam, recordSearchCodec, trimmedStringParam)
+import TanStack.Router (SearchCodec, intParam, optionalParam, recordSearchCodec, trimmedStringParam)
 
 type Search =
-  { reconcile :: Maybe String
+  { reconcile :: Maybe Int
   , status :: Maybe String
   }
 
 searchCodec :: SearchCodec Search
 searchCodec = recordSearchCodec
-  { reconcile: optionalParam trimmedStringParam
+  { reconcile: optionalParam intParam
   , status: optionalParam trimmedStringParam
   }

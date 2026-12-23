@@ -15,11 +15,11 @@ workspace:
       path: .tools/purescript-prove/packages/prove-turso
     tanstack-router:
       git: https://github.com/arazorda/purescript-react-tanstack-start.git
-      ref: dc92a44b502806888823085e1a2a202921c01ccb
+      ref: b3943e0fe74e40e8e61d3aca4386d82c0d7602ec
       subdir: packages/purescript-tanstack-router
     tanstack-start:
       git: https://github.com/arazorda/purescript-react-tanstack-start.git
-      ref: dc92a44b502806888823085e1a2a202921c01ccb
+      ref: b3943e0fe74e40e8e61d3aca4386d82c0d7602ec
       subdir: packages/purescript-tanstack-start
     react-basic-dom:
       git: https://github.com/arazorda/purescript-react-basic-dom.git

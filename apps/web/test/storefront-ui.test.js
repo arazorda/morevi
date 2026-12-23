@@ -183,18 +183,34 @@ describe("Phase 6 bilingual storefront & admin UI + bundle budget", () => {
       expect(enHomeHtml).toContain("Near Mint (NM or M-)");
       expect(enHomeHtml).toContain("Add to cart");
 
-      // 2. Record detail page renders gallery, metadata, and tracklist preview button
+      // Numeric query params (e.g. album title "1999") survive TanStack's JSON search parser via SearchCodec string coercion
+      const numericQueryRaw = await serverHandler.fetch(new Request("http://localhost:3000/en?q=1999"));
+      const numericQueryRes =
+        numericQueryRaw.status === 307
+          ? await serverHandler.fetch(new Request(new URL(numericQueryRaw.headers.get("location"), "http://localhost:3000")))
+          : numericQueryRaw;
+      expect(numericQueryRes.status).toBe(200);
+      const numericQueryHtml = await numericQueryRes.text();
+      expect(numericQueryHtml).toContain('value="1999"');
+
+      // 2. Record detail page renders gallery, metadata, and tracklist preview button (and 404 has short-TTL catalogue tag)
       const enDetail = await serverHandler.fetch(new Request("http://localhost:3000/en/records/bjork-homogenic"));
       expect(enDetail.status).toBe(200);
       expect(enDetail.headers.get("vercel-cache-tag")).toBe("product:rec-ui-1,catalogue");
+      expect(enDetail.headers.get("set-cookie")).toBeNull();
       const enDetailHtml = await enDetail.text();
       expect(enDetailHtml).toContain("English description");
       expect(enDetailHtml).toContain("Hunter");
       expect(enDetailHtml).toContain("Listen");
       expect(enDetailHtml).toContain("1997");
 
-      // 3. Cart, Order, Profile, Admin pages SSR cleanly in both languages
-      for (const routePath of ["/cart", "/en/cart", "/orders/demo-token", "/en/orders/demo-token", "/profile", "/en/profile", "/admin", "/en/admin"]) {
+      const missingDetail = await serverHandler.fetch(new Request("http://localhost:3000/en/records/no-such-vinyl"));
+      expect(missingDetail.status).toBe(404);
+      expect(missingDetail.headers.get("vercel-cache-tag")).toBe("catalogue");
+      expect(missingDetail.headers.get("set-cookie")).toBeNull();
+
+      // 3. Cart, Order (including BOG ?reconcile=1), Profile, Admin pages SSR cleanly in both languages
+      for (const routePath of ["/cart", "/en/cart", "/orders/demo-token?reconcile=1", "/en/orders/demo-token?reconcile=1", "/profile", "/en/profile", "/admin", "/en/admin"]) {
         const res = await serverHandler.fetch(new Request(`http://localhost:3000${routePath}`));
         expect(res.status, `Route ${routePath} should return 200`).toBe(200);
       }

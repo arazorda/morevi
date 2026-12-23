@@ -5,7 +5,6 @@ module Server.Database
   , TursoReadStatus
   , CronRunRow
   , getDatabase
-  , getPublicDatabase
   , ensureSkeletonSchema
   , listRecords
   , findRecordBySlug
@@ -30,7 +29,7 @@ import Data.Traversable (sequence)
 import Effect.Aff (Aff, throwError)
 import Effect.Aff.Class (liftAff)
 import Effect.Exception (error)
-import TanStack.Start (class MonadServer, PublicServerM, ServerM, getServerEnv, requireServerEnv)
+import TanStack.Start (class MonadServer, getServerEnv, requireServerEnv)
 import Turso (Database, Violation(..), execute, query, read, toValue, write)
 import Turso.Migrations (migrate)
 import Yoga.JSON as JSON
@@ -97,20 +96,14 @@ type CategoryJoinRow =
   , name :: String
   }
 
-getDatabaseImpl :: forall m. MonadServer m => m Database
-getDatabaseImpl = do
+getDatabase :: forall m. MonadServer m => m Database
+getDatabase = do
   eUrl <- requireServerEnv "TURSO_DATABASE_URL"
   url <- case eUrl of
     Right u -> pure u
     Left msg -> liftAff (throwError (error msg))
   authToken <- fromMaybe "" <$> getServerEnv "TURSO_AUTH_TOKEN"
   pure { url, authToken }
-
-getDatabase :: ServerM Database
-getDatabase = getDatabaseImpl
-
-getPublicDatabase :: PublicServerM Database
-getPublicDatabase = getDatabaseImpl
 
 -- | Idempotent schema migration and sample catalogue seed on the real `products` + `products_fts` tables.
 ensureSkeletonSchema :: Database -> Aff Unit

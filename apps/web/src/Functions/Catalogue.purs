@@ -1,8 +1,7 @@
 -- | Public `GET` server functions for catalogue and record pages.
--- | Rules from PLAN.md:
--- | 1. Never read cookies or session state.
--- | 2. Set `Vercel-CDN-Cache-Control`, `Cache-Control`, and `Vercel-Cache-Tag` ONLY after data succeeds.
--- | 3. Set short TTL + `catalogue` tag on 404 responses so newly published records are never stuck behind a 404.
+-- | Both run in `PublicServerM` via `createPublicGetFn`, which statically forbids cookie,
+-- | session, and request-header reads at compile time and attaches CDN cache headers ONLY
+-- | after data succeeds (and short-TTL `notFoundCacheHeaders` on 404).
 module Functions.Catalogue
   ( getCatalogue
   , getRecord
@@ -13,40 +12,36 @@ import Prelude
 import Catalogue.Types (RecordDetail, RecordSummary)
 import Data.Maybe (Maybe(..))
 import Effect.Aff.Class (liftAff)
-import Server.Cache (publicCacheHeaders, setNotFoundCacheHeaders, setPublicCacheHeaders)
-import Server.Database (findRecordBySlug, getDatabase, getPublicDatabase, listRecords)
+import Server.Cache (notFoundCacheHeaders, publicCacheHeaders)
+import Server.Database (findRecordBySlug, getDatabase, listRecords)
 import TanStack.Router (safeFromWire)
-import TanStack.Start (GET(..), ServerFn, createPublicGetFn, createServerFn, throwServerNotFound)
+import TanStack.Start (GET, ServerFn, createPublicGetFn, throwServerNotFound)
 
--- | Public CDN-cached catalogue list using `createPublicGetFn` (`PublicServerM` statically
--- | forbids cookie/session/header reads and attaches CDN cache headers only on success).
 getCatalogue :: ServerFn GET Unit (Array RecordSummary)
 getCatalogue = createPublicGetFn
-  { cacheHeaders: publicCacheHeaders
+  { cacheHeaders: \_ -> publicCacheHeaders
       { cdnMaxAge: 3600
       , staleWhileRevalidate: 86400
       , tags: [ "catalogue" ]
       }
   , handler: \_ -> do
-      db <- getPublicDatabase
+      db <- getDatabase
       liftAff (listRecords db)
   }
 
 getRecord :: ServerFn GET { slug :: String } RecordDetail
-getRecord = createServerFn GET
+getRecord = createPublicGetFn
   { inputValidator: safeFromWire
+  , cacheHeaders: \rec -> publicCacheHeaders
+      { cdnMaxAge: 3600
+      , staleWhileRevalidate: 86400
+      , tags: [ "product:" <> rec.id, "catalogue" ]
+      }
+  , notFoundCacheHeaders
   , handler: \{ data: { slug } } -> do
       db <- getDatabase
       mRecord <- liftAff (findRecordBySlug db slug)
       case mRecord of
-        Just rec -> do
-          setPublicCacheHeaders
-            { cdnMaxAge: 3600
-            , staleWhileRevalidate: 86400
-            , tags: [ "product:" <> rec.id, "catalogue" ]
-            }
-          pure rec
-        Nothing -> do
-          setNotFoundCacheHeaders
-          throwServerNotFound
+        Just rec -> pure rec
+        Nothing -> throwServerNotFound
   }
