@@ -24,6 +24,7 @@ import Morevi.Discogs
   , extractCategories
   , firstQuantityToken
   , formatCleanArtists
+  , isHttpUrl
   , mapDiscogsItemToDraft
   , matchTrackVideos
   , parseCollectionNotes
@@ -248,24 +249,35 @@ trackAndImageExamples =
   matchTrackVideos
     [ { position: "", title: "Side A", duration: "", trackType: Just "heading" }
     , { position: "A1", title: "Hunter", duration: "4:15", trackType: Just "track" }
-    , { position: "A2", title: "Unmatched", duration: "3:00", trackType: Just "track" }
+    , { position: "A2", title: "I", duration: "1:00", trackType: Just "track" }
+    , { position: "A3", title: "Unmatched", duration: "3:00", trackType: Just "track" }
     ]
-    [ { uri: "https://www.youtube.com/watch?v=hunter123", title: "Björk - HUNTER (Official)" } ]
+    [ { uri: "javascript:alert(1)", title: "Björk - Hunter" }
+    , { uri: "https://www.youtube.com/watch?v=hunter123", title: "Björk - HUNTER (Official)" }
+    ]
     ==
       [ { position: "", title: "Side A", duration: "", trackType: Just "heading", youtubeUrl: Nothing }
       , { position: "A1", title: "Hunter", duration: "4:15", trackType: Just "track", youtubeUrl: Just "https://www.youtube.com/watch?v=hunter123" }
-      , { position: "A2", title: "Unmatched", duration: "3:00", trackType: Just "track", youtubeUrl: Nothing }
+      , { position: "A2", title: "I", duration: "1:00", trackType: Just "track", youtubeUrl: Nothing }
+      , { position: "A3", title: "Unmatched", duration: "3:00", trackType: Just "track", youtubeUrl: Nothing }
       ]
     &&
       collectImageUrls
         { images:
             [ { imageType: "secondary", uri: "https://img.example/2.jpg" }
+            , { imageType: "primary", uri: "javascript:alert(1)" }
             , { imageType: "primary", uri: "https://img.example/1.jpg" }
             , { imageType: "secondary", uri: "https://img.example/1.jpg" }
             ]
         , coverImage: Just "https://img.example/fallback.jpg"
         , thumb: Nothing
         } == [ "https://img.example/1.jpg", "https://img.example/2.jpg" ]
+    && isHttpUrl "https://morevi.ge/cover.jpg"
+    && isHttpUrl "HTTP://example.com/a"
+    && not (isHttpUrl "javascript:alert(1)")
+    && not (isHttpUrl "data:image/svg+xml,<svg/>")
+    && not (isHttpUrl "https://")
+    && not (isHttpUrl "")
 
 trackAndImageExamplesHold :: Theorem
 trackAndImageExamplesHold = theorem (holds trackAndImageExamples) qed

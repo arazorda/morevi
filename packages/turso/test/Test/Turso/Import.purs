@@ -293,6 +293,30 @@ spec db = before_ (resetImportSchema db) $ describe "Turso.Import (sqld)" do
           , now: Timestamp 1_766_500_060_000.0
           }
         badSlug `shouldEqual` Left DraftSlugTaken
+        -- Reject unsafe javascript: URLs and blank title in updateDraft.
+        badUrl <- queries.updateDraft
+          { id: d.id
+          , slug: Nothing
+          , artist: Nothing
+          , title: Nothing
+          , label: Nothing
+          , catno: Nothing
+          , year: Nothing
+          , country: Nothing
+          , format: Nothing
+          , condition: Nothing
+          , sleeveCondition: Nothing
+          , priceTetri: Nothing
+          , stock: Nothing
+          , descriptionKa: Nothing
+          , descriptionEn: Nothing
+          , coverImageUrl: Just "javascript:alert(1)"
+          , imageUrls: Nothing
+          , tracks: Nothing
+          , categories: Nothing
+          , now: Timestamp 1_766_500_065_000.0
+          }
+        badUrl `shouldEqual` Left (DraftInvalidField "coverImageUrl must be an http(s) URL")
         -- Set valid price -> publish succeeds and invalidates cache tags!
         _ <- queries.updateDraft
           { id: d.id

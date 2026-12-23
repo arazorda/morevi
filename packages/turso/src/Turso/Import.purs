@@ -31,6 +31,7 @@ import Morevi.Discogs
   , RawVideoInput
   , canPublishDraft
   , conditionCode
+  , isHttpUrl
   , parseCondition
   , parseProductStatus
   , slugify
@@ -548,10 +549,14 @@ importQueries db =
             """SELECT pc.product_id, c.slug, c.name
             FROM product_categories pc
             JOIN categories c ON c.id = pc.category_id
-            JOIN products p ON p.id = pc.product_id
-            WHERE p.status = 'draft'
+            WHERE pc.product_id IN (
+              SELECT id FROM products
+              WHERE status = 'draft'
+              ORDER BY created_at DESC, rowid DESC
+              LIMIT ?1 OFFSET ?2
+            )
             ORDER BY c.name ASC"""
-            []
+            [ toValue safeLimit, toValue safeOffset ]
             :: _ (Array ProductCategoryJoinRow)
         in { productRows, catRows }
       let catMap = groupCategories catRows
@@ -742,6 +747,35 @@ validateDraftUpdate input = do
         else case parseCondition trimmed of
           Nothing -> Left (DraftInvalidField ("invalid sleeveCondition: " <> raw))
           Just c -> Right (Just (conditionCode c))
+  _ <- case input.title of
+    Nothing -> Right unit
+    Just raw
+      | trimAscii raw == "" -> Left (DraftInvalidField "title must not be empty")
+      | otherwise -> Right unit
+  _ <- case input.year of
+    Just (Just y) | y < 1877 || y > 2100 ->
+      Left (DraftInvalidField "year must be between 1877 and 2100")
+    _ -> Right unit
+  _ <- case input.coverImageUrl of
+    Nothing -> Right unit
+    Just raw
+      | trimAscii raw == "" || isHttpUrl raw -> Right unit
+      | otherwise -> Left (DraftInvalidField "coverImageUrl must be an http(s) URL")
+  _ <- case input.imageUrls of
+    Nothing -> Right unit
+    Just urls
+      | Array.all isHttpUrl urls -> Right unit
+      | otherwise -> Left (DraftInvalidField "imageUrls must contain only http(s) URLs")
+  _ <- case input.tracks of
+    Nothing -> Right unit
+    Just trs
+      | Array.all
+          ( \t -> case t.youtubeUrl of
+              Nothing -> true
+              Just u -> trimAscii u == "" || isHttpUrl u
+          )
+          trs -> Right unit
+      | otherwise -> Left (DraftInvalidField "track youtubeUrl must be an http(s) URL")
   _ <- case input.priceTetri of
     Nothing -> Right unit
     Just p -> case fromTetri p of

@@ -258,62 +258,67 @@ startDiscogsImport services { username, folderId, initialCursor } =
         , now
         }
 
--- | Claims a lease on the active Discogs import run (if one exists and no live worker holds
--- | its lease), fetches one bounded chunk from Discogs outside any DB transaction, maps each
--- | release to a `ProductDraft`, and commits all new drafts + cursor advancement + lease
--- | release in one single atomic batch guarded by `leaseToken`.
+-- | Checks for an active Discogs import with a cheap read first (avoiding idle write
+-- | transactions on every 1-minute cron tick), then claims a lease on the active run,
+-- | fetches one bounded chunk from Discogs outside any DB transaction, maps each release to
+-- | a `ProductDraft`, and commits all new drafts + cursor advancement + lease release in one
+-- | single atomic batch guarded by `leaseToken`.
 stepDiscogsImport :: ImportServices -> Aff StepImportResult
 stepDiscogsImport services = do
-  now <- services.clock.now
-  leaseToken <- services.ids.newLeaseToken
-  let leasedUntil = Time.addDuration now importLeaseDuration
-  mClaimed <- services.db.claimImportChunk
-    { source: discogsImportSource
-    , leaseToken
-    , now
-    , leasedUntil
-    }
-  case mClaimed of
-    Nothing -> do
-      mActive <- services.db.findActiveImportRun discogsImportSource
-      pure case mActive of
-        Just _ -> StepBusy
-        Nothing -> StepNoActiveRun
-    Just run -> do
-      chunk <- services.discogs.fetchChunk
-        { username: run.username
-        , folderId: run.folderId
-        , cursor: run.cursor
-        }
-      drafts <- traverse prepareDraft chunk.items
-      let
-        nextState = case chunk.outcome of
-          FetchCompleted -> ImportCompleted
-          FetchPausedRetryable _ -> ImportRunning
-          FetchFatalError _ -> ImportFailed
-        lastError = case chunk.outcome of
-          FetchCompleted -> ""
-          FetchPausedRetryable msg -> msg
-          FetchFatalError msg -> msg
-      commitNow <- services.clock.now
-      committed <- services.db.commitImportChunk
-        { runId: run.id
+  mInitialActive <- services.db.findActiveImportRun discogsImportSource
+  case mInitialActive of
+    Nothing -> pure StepNoActiveRun
+    Just _ -> do
+      now <- services.clock.now
+      leaseToken <- services.ids.newLeaseToken
+      let leasedUntil = Time.addDuration now importLeaseDuration
+      mClaimed <- services.db.claimImportChunk
+        { source: discogsImportSource
         , leaseToken
-        , drafts
-        , nextCursor: chunk.nextCursor
-        , nextState
-        , lastError
-        , now: commitNow
+        , now
+        , leasedUntil
         }
-      pure case committed.outcome of
-        CommitLeaseLost -> StepLeaseLost
-        CommitApplied updatedRun ->
-          StepProgressed
-            { run: updatedRun
-            , chunkCreated: committed.created
-            , chunkSkipped: committed.skipped
-            , outcome: chunk.outcome
+      case mClaimed of
+        Nothing -> do
+          mActive <- services.db.findActiveImportRun discogsImportSource
+          pure case mActive of
+            Just _ -> StepBusy
+            Nothing -> StepNoActiveRun
+        Just run -> do
+          chunk <- services.discogs.fetchChunk
+            { username: run.username
+            , folderId: run.folderId
+            , cursor: run.cursor
             }
+          drafts <- traverse prepareDraft chunk.items
+          let
+            nextState = case chunk.outcome of
+              FetchCompleted -> ImportCompleted
+              FetchPausedRetryable _ -> ImportRunning
+              FetchFatalError _ -> ImportFailed
+            lastError = case chunk.outcome of
+              FetchCompleted -> ""
+              FetchPausedRetryable msg -> msg
+              FetchFatalError msg -> msg
+          commitNow <- services.clock.now
+          committed <- services.db.commitImportChunk
+            { runId: run.id
+            , leaseToken
+            , drafts
+            , nextCursor: chunk.nextCursor
+            , nextState
+            , lastError
+            , now: commitNow
+            }
+          pure case committed.outcome of
+            CommitLeaseLost -> StepLeaseLost
+            CommitApplied updatedRun ->
+              StepProgressed
+                { run: updatedRun
+                , chunkCreated: committed.created
+                , chunkSkipped: committed.skipped
+                , outcome: chunk.outcome
+                }
   where
   prepareDraft :: DiscogsDraftSource -> Aff DraftInsertInput
   prepareDraft src = do

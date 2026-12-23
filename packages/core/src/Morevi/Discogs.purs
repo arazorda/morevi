@@ -32,6 +32,7 @@ module Morevi.Discogs
   , firstQuantityToken
   , formatCleanArtists
   , formatReleaseFormats
+  , isHttpUrl
   , mapDiscogsItemToDraft
   , matchTrackVideos
   , maxNoteQuantity
@@ -478,8 +479,33 @@ formatReleaseFormats fmts = String.joinWith "; " (Array.mapMaybe renderOne fmts)
     in
       if Array.null parts then Nothing else Just (String.joinWith ", " parts)
 
+-- | Returns true iff the trimmed URL starts with `https://` or `http://` (case-insensitive)
+-- | and has at least one host character after the scheme, blocking `javascript:` / `data:` URLs.
+isHttpUrl :: String -> Boolean
+isHttpUrl raw =
+  let
+    chars = map toLowerAsciiChar (trimAsciiChars (CodeUnits.toCharArray raw))
+  in
+    hasPrefixWithRest [ 'h', 't', 't', 'p', 's', ':', '/', '/' ] chars
+      || hasPrefixWithRest [ 'h', 't', 't', 'p', ':', '/', '/' ] chars
+  where
+  hasPrefixWithRest prefix target = case Array.uncons prefix of
+    Nothing -> not (Array.null target)
+    Just { head: ph, tail: pt } -> case Array.uncons target of
+      Nothing -> false
+      Just { head: th, tail: tt } -> ph == th && hasPrefixWithRest pt tt
+
+safeHttpUrl :: String -> Maybe String
+safeHttpUrl raw =
+  let
+    t = trimAscii raw
+  in
+    if isHttpUrl t then Just t else Nothing
+
 -- | Matches each track (ignoring section headings and empty titles) against release YouTube
--- | videos by case-insensitive title substring, matching the previous `morevi-next` importer.
+-- | videos by case-insensitive title match (exact match for 1-2 char track titles to avoid
+-- | false positives like matching `"I"` against every title; substring match for >= 3 chars).
+-- | Drops any video with a non-HTTP(S) URI.
 matchTrackVideos :: Array RawTrackInput -> Array RawVideoInput -> Array DraftTrack
 matchTrackVideos tracks videos =
   let
@@ -487,7 +513,7 @@ matchTrackVideos tracks videos =
   in
     map (matchOne cleanVideos) tracks
   where
-  cleanVideo v = case nonEmptyAscii v.uri of
+  cleanVideo v = case safeHttpUrl v.uri of
     Nothing -> Nothing
     Just uri -> Just { uri, title: trimAscii v.title }
 
@@ -511,13 +537,23 @@ matchTrackVideos tracks videos =
   findMatchingVideo needle vids = case Array.uncons vids of
     Nothing -> Nothing
     Just { head, tail } ->
-      if containsAsciiInsensitive needle head.title then
+      if trackMatchesVideo needle head.title then
         Just head.uri
       else
         findMatchingVideo needle tail
 
--- | Collects release gallery image URLs (primary images first, deduplicated), falling back
--- | to collection `coverImage` or `thumb` when `release.images` is absent.
+  trackMatchesVideo needle haystack =
+    let
+      nChars = map toLowerAsciiChar (CodeUnits.toCharArray needle)
+      hChars = map toLowerAsciiChar (CodeUnits.toCharArray haystack)
+    in
+      if Array.length nChars < 3 then
+        nChars == hChars
+      else
+        containsAsciiInsensitive needle haystack
+
+-- | Collects release gallery HTTP(S) image URLs (primary images first, deduplicated), falling
+-- | back to collection `coverImage` or `thumb` when `release.images` is absent.
 collectImageUrls
   :: { images :: Array RawImageInput
      , coverImage :: Maybe String
@@ -526,14 +562,14 @@ collectImageUrls
   -> Array String
 collectImageUrls { images, coverImage, thumb } =
   let
-    primaries = Array.mapMaybe (\img -> if trimAscii img.imageType == "primary" then nonEmptyAscii img.uri else Nothing) images
-    others = Array.mapMaybe (\img -> if trimAscii img.imageType /= "primary" then nonEmptyAscii img.uri else Nothing) images
+    primaries = Array.mapMaybe (\img -> if trimAscii img.imageType == "primary" then safeHttpUrl img.uri else Nothing) images
+    others = Array.mapMaybe (\img -> if trimAscii img.imageType /= "primary" then safeHttpUrl img.uri else Nothing) images
     fromRelease = dedupStrings (primaries <> others)
   in
     if not (Array.null fromRelease) then
       fromRelease
     else
-      dedupStrings (Array.catMaybes [ coverImage >>= nonEmptyAscii, thumb >>= nonEmptyAscii ])
+      dedupStrings (Array.catMaybes [ coverImage >>= safeHttpUrl, thumb >>= safeHttpUrl ])
 
 selectCoverImage
   :: { images :: Array RawImageInput
@@ -604,7 +640,7 @@ mapDiscogsItemToDraft src =
     imageInput = { images: src.images, coverImage: src.coverImage, thumb: src.thumb }
     imageUrls = collectImageUrls imageInput
     coverImageUrl = fromMaybe "" (Array.head imageUrls)
-    cleanVideos = Array.mapMaybe (\v -> map (\uri -> { uri, title: trimAscii v.title }) (nonEmptyAscii v.uri)) src.videos
+    cleanVideos = Array.mapMaybe (\v -> map (\uri -> { uri, title: trimAscii v.title }) (safeHttpUrl v.uri)) src.videos
     tracks = matchTrackVideos src.tracklist cleanVideos
     categories = extractCategories src.genres src.styles
     slugCandidates = candidateSlugs
