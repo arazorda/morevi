@@ -9,7 +9,7 @@ import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Foldable (foldl)
 import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String (Pattern(..), contains, toLower, trim)
+import Data.String (Pattern(..), Replacement(..), contains, replaceAll, toLower, trim)
 import Data.Tuple.Nested ((/\))
 import Effect (Effect)
 import Effect.Aff (throwError)
@@ -52,16 +52,53 @@ collectUniqueCategories records =
     else
       Array.snoc acc { slug: cat.slug, name: cat.name, count: 1 }
 
+foldDiacritics :: String -> String
+foldDiacritics =
+  toLower
+    >>> replaceAll (Pattern "á") (Replacement "a")
+    >>> replaceAll (Pattern "à") (Replacement "a")
+    >>> replaceAll (Pattern "â") (Replacement "a")
+    >>> replaceAll (Pattern "ä") (Replacement "a")
+    >>> replaceAll (Pattern "ã") (Replacement "a")
+    >>> replaceAll (Pattern "å") (Replacement "a")
+    >>> replaceAll (Pattern "é") (Replacement "e")
+    >>> replaceAll (Pattern "è") (Replacement "e")
+    >>> replaceAll (Pattern "ê") (Replacement "e")
+    >>> replaceAll (Pattern "ë") (Replacement "e")
+    >>> replaceAll (Pattern "í") (Replacement "i")
+    >>> replaceAll (Pattern "ì") (Replacement "i")
+    >>> replaceAll (Pattern "î") (Replacement "i")
+    >>> replaceAll (Pattern "ï") (Replacement "i")
+    >>> replaceAll (Pattern "ó") (Replacement "o")
+    >>> replaceAll (Pattern "ò") (Replacement "o")
+    >>> replaceAll (Pattern "ô") (Replacement "o")
+    >>> replaceAll (Pattern "ö") (Replacement "o")
+    >>> replaceAll (Pattern "õ") (Replacement "o")
+    >>> replaceAll (Pattern "ø") (Replacement "o")
+    >>> replaceAll (Pattern "ú") (Replacement "u")
+    >>> replaceAll (Pattern "ù") (Replacement "u")
+    >>> replaceAll (Pattern "û") (Replacement "u")
+    >>> replaceAll (Pattern "ü") (Replacement "u")
+    >>> replaceAll (Pattern "ñ") (Replacement "n")
+    >>> replaceAll (Pattern "ç") (Replacement "c")
+    >>> replaceAll (Pattern "ý") (Replacement "y")
+    >>> replaceAll (Pattern "ÿ") (Replacement "y")
+    >>> replaceAll (Pattern "š") (Replacement "s")
+    >>> replaceAll (Pattern "ž") (Replacement "z")
+    >>> replaceAll (Pattern "č") (Replacement "c")
+    >>> replaceAll (Pattern "ł") (Replacement "l")
+    >>> replaceAll (Pattern "ß") (Replacement "ss")
+
 matchesQuery :: String -> RecordSummary -> Boolean
 matchesQuery raw rec =
   let
-    needle = toLower (trim raw)
+    needle = foldDiacritics (trim raw)
   in
     if needle == "" then
       true
     else
       let
-        haystack = toLower (rec.artist <> " " <> rec.title <> " " <> rec.label <> " " <> rec.catno)
+        haystack = foldDiacritics (rec.artist <> " " <> rec.title <> " " <> rec.label <> " " <> rec.catno)
       in
         contains (Pattern needle) haystack
 

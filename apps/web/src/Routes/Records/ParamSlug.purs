@@ -9,6 +9,7 @@ import Client.Cart (addToCart)
 import Data.Array as Array
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String (Pattern(..), stripSuffix)
 import Data.Tuple.Nested ((/\))
 import Effect (Effect)
 import Effect.Aff (throwError)
@@ -165,7 +166,7 @@ mkRecordPage api = reactComponent "RecordDetailPage" \_ -> React.do
                             , R.div
                                 { className: "meta-grid"
                                 , children:
-                                    [ metaCell text.labelPrefix rec.label
+                                    [ metaCell (fromMaybe text.labelPrefix (stripSuffix (Pattern ": ") text.labelPrefix)) rec.label
                                     , metaCell text.catnoLabel rec.catno
                                     , metaCell text.yearLabel (fromMaybe "" (map show rec.year))
                                     , metaCell text.countryLabel rec.country

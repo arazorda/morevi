@@ -101,8 +101,29 @@ describe("Phase 6 bilingual storefront & admin UI + bundle budget", () => {
       }
     }
 
-    // Budget from PLAN.md: keep total gzipped browser JS well under 200 KB.
+    // Budget from PLAN.md: keep total gzipped browser JS well under 200 KB,
+    // keep the storefront entry chunk under 160 KB gzipped, and ensure Admin.Dashboard is lazy-split.
     expect(totalGzipBytes).toBeLessThan(200 * 1024);
+
+    const adminLazyChunk = jsFiles.find((f) => f.startsWith("Admin.Dashboard-"));
+    expect(adminLazyChunk, "Expected Admin.Dashboard to be split into its own lazy chunk").toBeTruthy();
+
+    const entryChunk = jsFiles.find((f) => f.startsWith("index-"));
+    expect(entryChunk, "Expected main index entry chunk").toBeTruthy();
+    const entryBuf = fs.readFileSync(path.join(assetsDir, entryChunk));
+    const entryGzipBytes = zlib.gzipSync(entryBuf).byteLength;
+    expect(entryGzipBytes).toBeLessThan(150 * 1024);
+    const entryCode = entryBuf.toString("utf8");
+    expect(entryCode, "Admin API client should stay in the lazy Admin.Dashboard chunk").not.toContain("/api/admin/drafts?limit=100");
+    expect(entryCode, "Admin API client should stay in the lazy Admin.Dashboard chunk").not.toContain("/api/admin/products?limit=200");
+    const adminLazyCode = fs.readFileSync(path.join(assetsDir, adminLazyChunk), "utf8");
+    expect(adminLazyCode).toContain("/api/admin/drafts?limit=100");
+
+    // Regression guard: ensure purs-backend-es did not dead-code-eliminate form preventDefault calls.
+    for (const modName of ["Routes.Cart", "Routes.Profile", "Admin.Dashboard"]) {
+      const compiled = fs.readFileSync(path.join(repoRoot, "output-es", modName, "index.js"), "utf8");
+      expect(compiled, `Expected ${modName} to retain preventDefault after purs-backend-es`).toContain("preventDefault(");
+    }
   });
 
   it("renders all bilingual storefront & admin routes and serves /api/auth/me, /api/admin/orders, and /api/admin/products", async () => {

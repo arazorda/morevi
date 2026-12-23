@@ -17,10 +17,11 @@ import Effect.Class (liftEffect)
 import Generated.Routes as Routes
 import I18n (Copy, copy, formatGelLocalized, localeToLangCode, locales)
 import React.Basic.DOM as R
-import React.Basic.DOM.Events (preventDefault, targetValue)
+import React.Basic.DOM.Events (nativeEvent, targetValue)
 import React.Basic.Events (handler, handler_)
 import React.Basic.Hooks (ReactComponent, reactComponent, useEffectOnce, useState')
 import React.Basic.Hooks as React
+import Web.Event.Event as Event
 import TanStack.Router
   ( CompiledRouteSpec
   , RouteApi
@@ -63,7 +64,8 @@ mkCartPage _ = reactComponent "CartPage" \_ -> React.do
     visibleItems = if hydrated then items else []
     totalTetri = cartTotalTetri visibleItems
 
-    onSubmit = handler preventDefault \_ -> do
+    onSubmit = handler nativeEvent \ev -> do
+      Event.preventDefault ev
       when (not submitting && not (Array.null visibleItems)) do
         if trim email == "" then
           setErrMsg (Just text.errInvalidEmail)

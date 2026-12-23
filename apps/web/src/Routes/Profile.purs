@@ -15,10 +15,11 @@ import Effect.Class (liftEffect)
 import Generated.Routes as Routes
 import I18n (copy, formatGelLocalized, localeToLangCode, locales, localizedOrderState)
 import React.Basic.DOM as R
-import React.Basic.DOM.Events (preventDefault, targetValue)
+import React.Basic.DOM.Events (nativeEvent, targetValue)
 import React.Basic.Events (handler, handler_)
 import React.Basic.Hooks (ReactComponent, reactComponent, useEffectOnce, useState')
 import React.Basic.Hooks as React
+import Web.Event.Event as Event
 import TanStack.Router
   ( CompiledRouteSpec
   , RouteApi
@@ -54,7 +55,8 @@ mkProfilePage _ = reactComponent "ProfilePage" \_ -> React.do
             Right p -> setProfile (Just p)
             Left err -> setErrMsg (Just err.message)
 
-    onSendCode = handler preventDefault \_ ->
+    onSendCode = handler nativeEvent \ev -> do
+      Event.preventDefault ev
       when (not busy && trim email /= "") do
         setBusy true
         setErrMsg Nothing
@@ -66,7 +68,8 @@ mkProfilePage _ = reactComponent "ProfilePage" \_ -> React.do
               Right _ -> setCodeSent true
               Left err -> setErrMsg (Just err.message)
 
-    onVerifyCode = handler preventDefault \_ ->
+    onVerifyCode = handler nativeEvent \ev -> do
+      Event.preventDefault ev
       when (not busy && trim email /= "" && trim code /= "") do
         setBusy true
         setErrMsg Nothing
