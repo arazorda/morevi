@@ -18,9 +18,6 @@ importers:
         specifier: 0.35.6
         version: 0.35.6(@types/node@22.20.8)
     devDependencies:
-      '@types/node':
-        specifier: ^22.15.0
-        version: 22.20.8
       esbuild:
         specifier: 0.28.2
         version: 0.28.2

@@ -498,5 +498,7 @@ describe("Phase 0b raw-body webhook, cron + waitUntil + tag invalidation, and sh
     expect(body.format).toBe("webp");
     expect(body.byteLength).toBeGreaterThan(0);
     expect(body.channels).toBe(4);
+    expect(typeof body.sharpVersion).toBe("string");
+    expect(body.sharpVersion.length).toBeGreaterThan(0);
   });
 });

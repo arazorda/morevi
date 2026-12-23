@@ -75,7 +75,7 @@ import Proof.Turso
   , unique
   , uniqueMaybe
   , update
-  , updateFrom
+  , updateFromReturning
   , updateReturning
   )
 
@@ -379,7 +379,7 @@ mkImportDbService world db =
           Array.length (Array.filter (\p -> Array.elem p.id chunkProductIds) prods)
       res <- mustBatch db ("commitImportChunk " <> input.runId) ado
         createdCounts <- traverse (insertOneDraft world input.runId input.leaseToken input.now) input.drafts
-        updatedCount <- updateFrom
+        updatedRuns <- updateFromReturning
           (countNewlyCreated <$> from world.products)
           world.importRuns
           (\_ r -> r.id == input.runId && r.state == ImportRunning && r.leaseToken == Just input.leaseToken)
@@ -400,19 +400,17 @@ mkImportDbService world db =
                   , updatedAt = input.now
                   }
           )
-        runAfter <- select (Array.find (\r -> r.id == input.runId) <$> from world.importRuns)
         in
-          { updatedCount
+          { updatedRun: Array.head updatedRuns
           , created: sum createdCounts
-          , runAfter
           }
-      pure case res.updatedCount > 0, res.runAfter of
-        true, Just runRow ->
+      pure case res.updatedRun of
+        Just runRow ->
           { outcome: CommitApplied (toRunRecord runRow)
           , created: res.created
           , skipped: chunkTotal - res.created
           }
-        _, _ ->
+        Nothing ->
           { outcome: CommitLeaseLost
           , created: 0
           , skipped: 0

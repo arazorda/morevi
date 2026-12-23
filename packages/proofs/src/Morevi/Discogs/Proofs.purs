@@ -70,10 +70,7 @@ minusOneTetriValidAndPositive lari m =
     ( applyMinusOneTetri lari === Just m
         ==> holds (isValid m && toTetri m > 0 && toTetri m == lari * 100 - 1)
     )
-    case lari >= 1 && lari <= maxLari of
-      false -> qed
-      true -> case m of
-        Money _ -> qed
+    qed
 
 minusOneTetriRejectsNonPositive :: Int -> Theorem
 minusOneTetriRejectsNonPositive lari =
@@ -189,8 +186,8 @@ parseCollectionNotesFromPreservesInvariants notes acc =
       Nothing -> qed
       Just { head, tail } ->
         by
-          [ parseCollectionNotesFromPreservesInvariants tail (stepCollectionNote acc head)
-          , stepCollectionNotePreservesInvariants acc head
+          [ stepCollectionNotePreservesInvariants acc head
+          , parseCollectionNotesFromPreservesInvariants tail (stepCollectionNote acc head)
           ]
 
 parseCollectionNotesPreservesInvariants :: Array CollectionNoteInput -> Theorem

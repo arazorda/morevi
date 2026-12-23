@@ -11,6 +11,7 @@ import Data.Int (floor)
 import Data.Nullable (Nullable)
 import Effect (Effect)
 import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
 import JS.Npm (Promise)
 import JS.Npm.Aff (fromNpm)
 import npm "sharp" as Sharp
@@ -41,6 +42,7 @@ type ImageCheckResult =
   , channels :: Int
   , format :: String
   , byteLength :: Int
+  , sharpVersion :: String
   }
 
 resizeSample :: Effect (Promise { data :: Uint8Array, info :: SharpOutputInfo })
@@ -52,6 +54,7 @@ resizeSample = do
 
 runSharpResizeCheck :: Aff ImageCheckResult
 runSharpResizeCheck = do
+  sharpVersion <- liftEffect Sharp.default.versions.sharp
   { info } <- fromNpm resizeSample
   let
     width = floor info.width
@@ -59,10 +62,11 @@ runSharpResizeCheck = do
     channels = floor info.channels
     byteLength = floor info.size
   pure
-    { ok: width == 32 && height == 32 && channels == 4 && info.format == "webp" && byteLength > 0
+    { ok: width == 32 && height == 32 && channels == 4 && info.format == "webp" && byteLength > 0 && sharpVersion /= ""
     , width
     , height
     , channels
     , format: info.format
     , byteLength
+    , sharpVersion
     }
