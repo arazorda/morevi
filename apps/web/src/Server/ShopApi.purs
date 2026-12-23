@@ -2,6 +2,7 @@
 -- | Every response explicitly sets `Cache-Control: no-store`.
 module Server.ShopApi
   ( ShopApiEnv
+  , authorizeAdminRequest
   , handleCheckout
   , handleBankCallback
   , handleGetOrder
@@ -549,23 +550,32 @@ handleAdminAlerts env { cookieHeader, authHeader } =
       , stuckOrders: map serializeOrder overview.stuckOrders
       }
 
+authorizeAdminRequest
+  :: ShopApiEnv
+  -> { cookieHeader :: Maybe String, authHeader :: Maybe String }
+  -> Aff (Either ApiResponse Unit)
+authorizeAdminRequest env { cookieHeader, authHeader } = do
+  bearerOk <- isValidAdminBearer env authHeader
+  if bearerOk then
+    pure (Right unit)
+  else do
+    mSession <- lookupActiveSession env cookieHeader
+    pure case mSession of
+      Just session | session.isAdmin -> Right unit
+      Just _ ->
+        Left $ noStore $ jsonResponse StatusForbidden { ok: false, error: "forbidden" }
+      Nothing ->
+        Left $ noStore $ jsonResponse StatusUnauthorized { ok: false, error: "unauthorized" }
+
 withAdminGuard
   :: ShopApiEnv
   -> { cookieHeader :: Maybe String, authHeader :: Maybe String }
   -> Aff ApiResponse
   -> Aff ApiResponse
-withAdminGuard env { cookieHeader, authHeader } action = do
-  bearerOk <- isValidAdminBearer env authHeader
-  if bearerOk then
-    action
-  else do
-    mSession <- lookupActiveSession env cookieHeader
-    case mSession of
-      Just session | session.isAdmin -> action
-      Just _ ->
-        pure $ noStore $ jsonResponse StatusForbidden { ok: false, error: "forbidden" }
-      Nothing ->
-        pure $ noStore $ jsonResponse StatusUnauthorized { ok: false, error: "unauthorized" }
+withAdminGuard env creds action =
+  authorizeAdminRequest env creds >>= case _ of
+    Left errRes -> pure errRes
+    Right _ -> action
 
 isValidAdminBearer :: ShopApiEnv -> Maybe String -> Aff Boolean
 isValidAdminBearer env mAuth = case env.adminBearerSecret of

@@ -1,6 +1,6 @@
 -- | Server-only HTTP transport for Discogs API v2.
 -- | Keeping server I/O in `*.Server` ensures the Vite plugin never bundles it into browser files.
--- | Never requests or downloads any image endpoints.
+-- | Never downloads image binaries; only calls Discogs JSON API endpoints.
 module Discogs.Server
   ( HttpOutcome(..)
   , getFolderReleases

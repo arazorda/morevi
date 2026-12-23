@@ -30,6 +30,10 @@ migrations =
     , name: "0001_shop_core"
     , statements: shopCoreStatements
     }
+  , { version: 2
+    , name: "0002_discogs_import"
+    , statements: discogsImportStatements
+    }
   ]
 
 -- | Ensures `schema_migrations` exists and applies any pending migrations in version order.
@@ -262,4 +266,47 @@ END"""
   , "CREATE INDEX IF NOT EXISTS idx_login_codes_email_created ON login_codes (email, created_at)"
   , "CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions (expires_at)"
   , "CREATE INDEX IF NOT EXISTS idx_legacy_orders_email ON legacy_orders (customer_email, created_at DESC)"
+  ]
+
+-- | Additive Phase 4 schema: structured vinyl/Discogs metadata columns on `products`,
+-- | normalized `categories` / `product_categories`, and chunk lease/progress columns on
+-- | `import_runs`. Compatible with all `0001_shop_core` queries for zero-downtime deploys.
+discogsImportStatements :: Array String
+discogsImportStatements =
+  [ "ALTER TABLE products ADD COLUMN catno TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN year INTEGER"
+  , "ALTER TABLE products ADD COLUMN country TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN format TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN condition TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN sleeve_condition TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN cover_image_url TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN images_json TEXT NOT NULL DEFAULT '[]'"
+  , "ALTER TABLE products ADD COLUMN tracks_json TEXT NOT NULL DEFAULT '[]'"
+  , "ALTER TABLE products ADD COLUMN videos_json TEXT NOT NULL DEFAULT '[]'"
+  , "ALTER TABLE products ADD COLUMN discogs_notes TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE products ADD COLUMN discogs_release_id INTEGER"
+  , "ALTER TABLE products ADD COLUMN discogs_instance_id INTEGER"
+  , "ALTER TABLE products ADD COLUMN discogs_folder_id INTEGER"
+  , "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_discogs_instance_id ON products (discogs_instance_id)"
+  , "CREATE INDEX IF NOT EXISTS idx_products_discogs_release_id ON products (discogs_release_id)"
+  , "CREATE INDEX IF NOT EXISTS idx_products_status_updated ON products (status, updated_at DESC)"
+  , "CREATE INDEX IF NOT EXISTS idx_products_label ON products (label)"
+  , """CREATE TABLE IF NOT EXISTS categories (
+  id TEXT PRIMARY KEY CONSTRAINT category_id_not_empty CHECK (id <> ''),
+  slug TEXT NOT NULL UNIQUE CONSTRAINT category_slug_not_empty CHECK (slug <> ''),
+  name TEXT NOT NULL CONSTRAINT category_name_not_empty CHECK (name <> '')
+) STRICT"""
+  , """CREATE TABLE IF NOT EXISTS product_categories (
+  product_id TEXT NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+  PRIMARY KEY (product_id, category_id)
+) STRICT"""
+  , "CREATE INDEX IF NOT EXISTS idx_product_categories_category ON product_categories (category_id)"
+  , "ALTER TABLE import_runs ADD COLUMN username TEXT NOT NULL DEFAULT ''"
+  , "ALTER TABLE import_runs ADD COLUMN folder_id INTEGER NOT NULL DEFAULT 0"
+  , "ALTER TABLE import_runs ADD COLUMN created_count INTEGER NOT NULL DEFAULT 0"
+  , "ALTER TABLE import_runs ADD COLUMN skipped_count INTEGER NOT NULL DEFAULT 0"
+  , "ALTER TABLE import_runs ADD COLUMN lease_token TEXT"
+  , "ALTER TABLE import_runs ADD COLUMN leased_until INTEGER"
+  , "ALTER TABLE import_runs ADD COLUMN last_error TEXT NOT NULL DEFAULT ''"
   ]

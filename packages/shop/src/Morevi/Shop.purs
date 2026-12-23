@@ -4,6 +4,7 @@ module Morevi.Shop
   , module Morevi.Shop.Auth
   , module Morevi.Shop.Checkout
   , module Morevi.Shop.Cron
+  , module Morevi.Shop.Import
   , module Morevi.Shop.Outbox
   , module Morevi.Shop.Reconcile
   , module Morevi.Shop.Types
@@ -32,6 +33,29 @@ import Morevi.Shop.Cron
   , reconcilePendingOrders
   , recoverAwaitingBankOrders
   , runCronTick
+  )
+import Morevi.Shop.Import
+  ( CommitChunkInput
+  , CommitChunkOutcome(..)
+  , DiscogsSourceService
+  , DraftInsertInput
+  , FetchChunkOutcome(..)
+  , FetchedImportChunk
+  , ImportDatabaseService
+  , ImportIdService
+  , ImportRunRecord
+  , ImportRunState(..)
+  , ImportServices
+  , NewImportRun
+  , PublishDraftError(..)
+  , StartImportError(..)
+  , StepImportResult(..)
+  , cancelDiscogsImport
+  , discogsImportSource
+  , importLeaseDuration
+  , publishDraftProduct
+  , startDiscogsImport
+  , stepDiscogsImport
   )
 import Morevi.Shop.Outbox
   ( flushAlerts

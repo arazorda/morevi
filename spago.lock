@@ -152,6 +152,7 @@
             "either",
             "exceptions",
             "foldable-traversable",
+            "integers",
             "maybe",
             "morevi-core",
             "morevi-shop",
@@ -200,6 +201,7 @@
             "arrays",
             "bank",
             "datetime",
+            "discogs",
             "effect",
             "either",
             "exceptions",
@@ -279,6 +281,7 @@
         },
         "test": {
           "dependencies": [
+            "integers",
             "parallel",
             "refs",
             "spec",

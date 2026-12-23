@@ -70,7 +70,7 @@ import Morevi.Time as Time
 import Test.Spec (Spec, before_, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 import Turso (Database, Violation(..), execute, query, read, toValue, write)
-import Turso.Migrations (migrate)
+import Turso.Migrations (migrate, migrations)
 import Turso.Shop (databaseService, shopQueries)
 
 data MockBankCreateMode
@@ -313,7 +313,7 @@ spec db = before_ (resetShopTables db) $ describe "Turso.Shop" do
       migrate db
       migrate db
       migRows <- read db (query "SELECT version, name, typeof(applied_at) AS kind FROM schema_migrations ORDER BY version" [] :: _ (Array { version :: Int, name :: String, kind :: String }))
-      migRows `shouldEqual` [ { version: 1, name: "0001_shop_core", kind: "integer" } ]
+      migRows `shouldEqual` map (\m -> { version: m.version, name: m.name, kind: "integer" }) migrations
 
       fkRows <- read db (query "PRAGMA foreign_keys" [] :: _ (Array { foreign_keys :: Int }))
       fkRows `shouldEqual` [ { foreign_keys: 1 } ]

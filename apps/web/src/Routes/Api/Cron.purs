@@ -16,6 +16,8 @@ import Morevi.Shop (CronSummary)
 import Server.Cache (InvalidationResult, invalidateCacheTags)
 import Server.Crypto (verifyBearerSecret)
 import Server.Database (getDatabase, listRecentCronRuns, recordCronRun)
+import Server.ImportApi (DiscogsCronSummary, handleDiscogsCronStep)
+import Server.ImportRuntime (resolveOptionalImportApiEnv)
 import Server.ShopApi (handleShopCronTick)
 import Server.ShopRuntime (resolveOptionalShopApiEnv)
 import Server.Vercel (getBackgroundRunCount, recordBackgroundRun, scheduleWaitUntil)
@@ -101,6 +103,16 @@ handleCron { request } = do
               Nothing -> pure Nothing
               Just shopEnv -> Just <$> liftAff (handleShopCronTick shopEnv)
 
+        -- When `DISCOGS_TOKEN` and `TURSO_DATABASE_URL` are configured, advance any active
+        -- Discogs collection import by one bounded chunk.
+        discogsImport :: Maybe DiscogsCronSummary <-
+          if shouldInspect then
+            pure Nothing
+          else
+            resolveOptionalImportApiEnv request >>= case _ of
+              Nothing -> pure Nothing
+              Just importEnv -> Just <$> liftAff (handleDiscogsCronStep importEnv)
+
         bgCount <- getBackgroundRunCount
         recentRuns <- case shouldInspect, mDb of
           true, Just db -> do
@@ -119,6 +131,7 @@ handleCron { request } = do
               , invalidation
               , recentRuns
               , shopCron
+              , discogsImport
               }
 
 apiRoute :: CompiledApiRouteSpec

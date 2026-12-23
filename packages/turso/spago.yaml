@@ -26,6 +26,7 @@ package:
   test:
     main: Test.Turso.Main
     dependencies:
+      - integers
       - parallel
       - refs
       - spec

@@ -8,6 +8,7 @@ package:
     - arrays
     - bank
     - datetime
+    - discogs
     - effect
     - either
     - exceptions

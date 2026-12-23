@@ -1,6 +1,6 @@
 -- | Domain types, Discogs API v2 JSON decoders, rate-limit header parsers, and resumable
--- | import cursor state. Deliberately ignores all image URLs (`thumb`, `cover_image`, `images`)
--- | per Discogs API Terms of Use.
+-- | import cursor state. Decodes release metadata, cover/gallery image URLs, and YouTube
+-- | video links without fetching image binaries.
 module Discogs.Types
   ( ChunkBudget
   , ChunkResult
@@ -20,7 +20,9 @@ module Discogs.Types
   , ReleaseBasicInfo
   , ReleaseDetail
   , ReleaseFormat
+  , ReleaseImage
   , ReleaseLabel
+  , ReleaseVideo
   , Track
   , classifyHttpStatus
   , decodeFolderReleasesPage
@@ -172,12 +174,26 @@ type CollectionNote =
   , value :: String
   }
 
+type ReleaseImage =
+  { imageType :: String
+  , uri :: String
+  , uri150 :: Maybe String
+  }
+
+type ReleaseVideo =
+  { uri :: String
+  , title :: String
+  , duration :: Maybe Int
+  , embed :: Maybe Boolean
+  }
+
 -- | Release metadata returned in a collection listing (`basic_information`).
--- | Intentionally omits `thumb` and `cover_image` so no Discogs images are decoded or fetched.
 type ReleaseBasicInfo =
   { id :: Int
   , title :: String
   , year :: Maybe Int
+  , thumb :: Maybe String
+  , coverImage :: Maybe String
   , artists :: Array ReleaseArtist
   , labels :: Array ReleaseLabel
   , formats :: Array ReleaseFormat
@@ -207,7 +223,6 @@ type Track =
   }
 
 -- | Full release details from `GET /releases/{release_id}`.
--- | Intentionally omits `images` and `thumb` so no Discogs images are decoded or fetched.
 type ReleaseDetail =
   { id :: Int
   , title :: String
@@ -221,6 +236,8 @@ type ReleaseDetail =
   , genres :: Array String
   , styles :: Array String
   , tracklist :: Array Track
+  , images :: Array ReleaseImage
+  , videos :: Array ReleaseVideo
   }
 
 type ImportedItem =
@@ -421,6 +438,8 @@ type RawBasicInformation =
   { id :: Int
   , title :: String
   , year :: Maybe Int
+  , thumb :: Maybe String
+  , cover_image :: Maybe String
   , artists :: Maybe (Array RawArtist)
   , labels :: Maybe (Array RawLabel)
   , formats :: Maybe (Array RawFormat)
@@ -464,6 +483,8 @@ decodeFolderReleasesPage body = do
         { id: item.basic_information.id
         , title: item.basic_information.title
         , year: normalizeYear item.basic_information.year
+        , thumb: nonEmpty item.basic_information.thumb
+        , coverImage: nonEmpty item.basic_information.cover_image
         , artists: map toArtist (fromMaybe [] item.basic_information.artists)
         , labels: map toLabel (fromMaybe [] item.basic_information.labels)
         , formats: map toFormat (fromMaybe [] item.basic_information.formats)
@@ -480,6 +501,19 @@ type RawTrack =
   , type_ :: Maybe String
   }
 
+type RawImage =
+  { type :: Maybe String
+  , uri :: Maybe String
+  , uri150 :: Maybe String
+  }
+
+type RawVideo =
+  { uri :: Maybe String
+  , title :: Maybe String
+  , duration :: Maybe Int
+  , embed :: Maybe Boolean
+  }
+
 type RawReleaseDetail =
   { id :: Int
   , title :: String
@@ -493,6 +527,8 @@ type RawReleaseDetail =
   , genres :: Maybe (Array String)
   , styles :: Maybe (Array String)
   , tracklist :: Maybe (Array RawTrack)
+  , images :: Maybe (Array RawImage)
+  , videos :: Maybe (Array RawVideo)
   }
 
 decodeReleaseDetail :: String -> Either String ReleaseDetail
@@ -511,6 +547,8 @@ decodeReleaseDetail body = do
     , genres: fromMaybe [] raw.genres
     , styles: fromMaybe [] raw.styles
     , tracklist: map toTrack (fromMaybe [] raw.tracklist)
+    , images: Array.mapMaybe toImage (fromMaybe [] raw.images)
+    , videos: Array.mapMaybe toVideo (fromMaybe [] raw.videos)
     }
   where
   toTrack tr =
@@ -519,6 +557,25 @@ decodeReleaseDetail body = do
     , duration: fromMaybe "" tr.duration
     , trackType: nonEmpty tr.type_
     }
+
+  toImage img = case nonEmpty img.uri of
+    Nothing -> Nothing
+    Just uri ->
+      Just
+        { imageType: fromMaybe "secondary" (nonEmpty img.type)
+        , uri
+        , uri150: nonEmpty img.uri150
+        }
+
+  toVideo vid = case nonEmpty vid.uri of
+    Nothing -> Nothing
+    Just uri ->
+      Just
+        { uri
+        , title: fromMaybe "" (nonEmpty vid.title)
+        , duration: vid.duration
+        , embed: vid.embed
+        }
 
 toArtist :: RawArtist -> ReleaseArtist
 toArtist a =

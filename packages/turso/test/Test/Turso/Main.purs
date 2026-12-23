@@ -16,6 +16,7 @@ import Test.Spec (Spec, before_, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.Reporter (consoleReporter)
 import Test.Spec.Runner.Node (runSpecAndExitProcess)
+import Test.Turso.Import as Import
 import Test.Turso.Shop as Shop
 import Turso (Batch, Database, Violation(..), Write, execute, query, read, toValue, violation, write)
 
@@ -81,6 +82,7 @@ spec db = do
       void wrong `shouldSatisfy` isLeft
 
   Shop.spec db
+  Import.spec db
 
 items :: forall access. Batch access (Array { id :: Int, stock :: Int })
 items = query "SELECT id, stock FROM test_item ORDER BY id" []

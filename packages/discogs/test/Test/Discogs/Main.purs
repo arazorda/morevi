@@ -292,11 +292,18 @@ releaseBody baseUrl rid =
       { "type": "primary", "uri": """
     <> show (baseUrl <> "/images/rel-" <> show rid <> "-primary.jpg")
     <>
+      """, "uri150": """
+    <> show (baseUrl <> "/images/rel-" <> show rid <> "-primary-150.jpg")
+    <>
       """ },
       { "type": "secondary", "uri": """
     <> show (baseUrl <> "/images/rel-" <> show rid <> "-secondary.jpg")
     <>
       """ }
+    ],
+    "videos": [
+      { "uri": "https://www.youtube.com/watch?v=hunter123", "title": "Björk - Hunter", "duration": 255, "embed": true },
+      { "uri": "https://www.youtube.com/watch?v=joga456", "title": "Björk - Jóga (Official)", "duration": 305, "embed": true }
     ],
     "artists": [
       { "name": "Björk", "anv": "", "join": "" }
@@ -384,6 +391,28 @@ spec = do
               , { position: "A1", title: "Hunter", duration: "4:15", trackType: Just "track" }
               , { position: "A2", title: "Jóga", duration: "5:05", trackType: Just "track" }
               ]
+            rel.images `shouldEqual`
+              [ { imageType: "primary"
+                , uri: baseUrl <> "/images/rel-249504-primary.jpg"
+                , uri150: Just (baseUrl <> "/images/rel-249504-primary-150.jpg")
+                }
+              , { imageType: "secondary"
+                , uri: baseUrl <> "/images/rel-249504-secondary.jpg"
+                , uri150: Nothing
+                }
+              ]
+            rel.videos `shouldEqual`
+              [ { uri: "https://www.youtube.com/watch?v=hunter123"
+                , title: "Björk - Hunter"
+                , duration: Just 255
+                , embed: Just true
+                }
+              , { uri: "https://www.youtube.com/watch?v=joga456"
+                , title: "Björk - Jóga (Official)"
+                , duration: Just 305
+                , embed: Just true
+                }
+              ]
             rateLimit.limit `shouldEqual` Just 60
             rateLimit.remaining `shouldEqual` Just 55
 
@@ -445,6 +474,8 @@ spec = do
               , { fieldId: 3, value: "price: 120 GEL" }
               ]
             first.collectionItem.basicInfo.year `shouldEqual` Just 1997
+            first.collectionItem.basicInfo.coverImage `shouldEqual` Just (baseUrl <> "/images/101-cover.jpg")
+            first.collectionItem.basicInfo.thumb `shouldEqual` Just (baseUrl <> "/images/101-thumb.jpg")
             map _.id first.release `shouldEqual` Just 101
             second.collectionItem.notes `shouldEqual` []
           _ -> fail "expected 2 items in tick 1"

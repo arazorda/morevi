@@ -1,5 +1,6 @@
 -- | Discogs API v2 client with resumable bounded-chunk folder traversal and rate-limit awareness.
--- | Deliberately never decodes or downloads Discogs images per Discogs API Terms of Use.
+-- | Decodes release metadata, cover/gallery image URLs, and YouTube video links without downloading
+-- | image binaries.
 module Discogs
   ( DiscogsClient
   , getRelease
@@ -42,7 +43,9 @@ import Discogs.Types
   , ReleaseBasicInfo
   , ReleaseDetail
   , ReleaseFormat
+  , ReleaseImage
   , ReleaseLabel
+  , ReleaseVideo
   , Track
   , classifyHttpStatus
   , decodeFolderReleasesPage
@@ -121,8 +124,8 @@ listFolderReleases (DiscogsClient config) { username, folderId, page, perPage } 
           }
         pure (interpretOutcome decodeFolderReleasesPage outcome)
 
--- | Fetches full metadata and tracklist for a release (`GET /releases/{release_id}`).
--- | Ignores all image URLs returned by Discogs.
+-- | Fetches full metadata, tracklist, image URLs, and YouTube video links for a release
+-- | (`GET /releases/{release_id}`).
 getRelease :: DiscogsClient -> Int -> Aff (Either DiscogsError (DiscogsResponse ReleaseDetail))
 getRelease (DiscogsClient config) releaseId = case validateConfig config of
   Left err -> pure (Left err)

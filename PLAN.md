@@ -306,7 +306,15 @@ Photos need a place, as WordPress holds them now. I'd take Vercel Blob in Dublin
 once when a photo comes in. Hobby caps Blob at 1 GB and 2,000 uploads a month (with a 30-day
 lockout if exceeded), so phase 5's import needs Pro first—or Cloudflare R2 instead.
 
-Phase 4 waits for your rules on notes and prices.
+Phase 4 imports from the `MoreviTBS` Discogs collection using the existing note rules:
+`field_id = 1` is the Goldmine media condition (defaulting to `Mint (M)`), `field_id = 2` is the
+optional sleeve condition, and `field_id = 3` carries `<price> [x<qty>]` in GEL where an integer
+price applies the `-0.01` rule (`"80"` → `79.99` GEL / `7999` tetri; `"80 x2"` → stock `2`). Items
+with a missing or unparseable price note come in as `draft` with `0.00` GEL and cannot be published
+until an admin sets a positive price. Imports deduplicate by `discogs_instance_id` (with
+`discogs_release_id` indexed) so re-importing a folder changes nothing while separate physical
+copies in different conditions or later shipments can still come in cleanly as drafts. Tracklists
+keep matched YouTube preview links from Discogs `videos`, and genres/styles map into `categories`.
 
 ## Needed from you
 
@@ -331,9 +339,8 @@ For phase 3:
 
 ## Open
 
-- **Photos.** There are none of our own yet, and you will do something about it. Going by excerpts of
-  Discogs' [API terms](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use),
-  their images may not be used commercially without their written permission. Their site refused my
-  request, so I haven't read the whole text. Until then the import takes no images, and a product
-  works without one. Titles, labels and tracks aren't affected by that rule.
-- Should products have audio previews?
+- **Photos.** For now, Phase 4 keeps Discogs cover and gallery image URLs (matching the previous
+  importer so admin draft review can select a cover image) until we decide on our own photography
+  and image hosting. Phase 5's WordPress photos move to Vercel Blob or R2.
+- **Audio previews.** Tracklists keep YouTube preview links matched from Discogs `videos` (and
+  existing WooCommerce tracklist links in Phase 5).
