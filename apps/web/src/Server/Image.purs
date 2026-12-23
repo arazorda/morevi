@@ -11,21 +11,19 @@ module Server.Image
 import Prelude
 
 import Control.Parallel (parOneOf)
+import Control.Promise (Promise, toAffE)
 import Data.ArrayBuffer.Typed as Typed
 import Data.ArrayBuffer.Types (Uint8Array)
 import Data.Either (Either(..))
 import Data.HTTP.Method (Method(..))
 import Data.Int (floor, toNumber)
 import Data.Maybe (Maybe(..))
-import Data.Nullable (Nullable)
 import Data.String (Pattern(..), stripSuffix, trim)
 import Data.Time.Duration (Milliseconds(..))
 import Effect (Effect)
 import Effect.Aff (Aff, delay, message, try)
 import Effect.Class (liftEffect)
 import Fetch (fetch)
-import JS.Npm (Promise)
-import JS.Npm.Aff (fromNpm)
 import Morevi.Discogs (isHttpUrl)
 import npm "sharp" as Sharp
 import Yoga.JSON as JSON
@@ -38,15 +36,15 @@ type SharpOutputInfo =
   , channels :: Number
   , premultiplied :: Boolean
   , hasAlpha :: Boolean
-  , cropOffsetLeft :: Nullable Number
-  , cropOffsetTop :: Nullable Number
-  , trimOffsetLeft :: Nullable Number
-  , trimOffsetTop :: Nullable Number
-  , textAutofitDpi :: Nullable Number
-  , attentionX :: Nullable Number
-  , attentionY :: Nullable Number
-  , pages :: Nullable Number
-  , pageHeight :: Nullable Number
+  , cropOffsetLeft :: Maybe Number
+  , cropOffsetTop :: Maybe Number
+  , trimOffsetLeft :: Maybe Number
+  , trimOffsetTop :: Maybe Number
+  , textAutofitDpi :: Maybe Number
+  , attentionX :: Maybe Number
+  , attentionY :: Maybe Number
+  , pages :: Maybe Number
+  , pageHeight :: Maybe Number
   }
 
 type ImageCheckResult =
@@ -75,7 +73,7 @@ resizeSample = do
 runSharpResizeCheck :: Aff ImageCheckResult
 runSharpResizeCheck = do
   sharpVersion <- liftEffect Sharp.default.versions.sharp
-  { info } <- fromNpm resizeSample
+  { info } <- toAffE resizeSample
   let
     width = floor info.width
     height = floor info.height
@@ -101,7 +99,7 @@ resizeBytesImpl inputBytes maxDim = do
 -- | Resizes raw image bytes to WebP within `maxDimension x maxDimension` without enlarging.
 resizeBytesToWebp :: Uint8Array -> Int -> Aff (Either String Uint8Array)
 resizeBytesToWebp bytes maxDimension = do
-  res <- try (fromNpm (resizeBytesImpl bytes (toNumber (max 64 maxDimension))))
+  res <- try (toAffE (resizeBytesImpl bytes (toNumber (max 64 maxDimension))))
   pure case res of
     Left err -> Left (message err)
     Right { data: outBytes } -> Right outBytes

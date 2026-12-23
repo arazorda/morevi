@@ -4,12 +4,11 @@ module Turso.Server (Mode(..), send) where
 
 import Prelude
 
+import Control.Promise (Promise, toAffE)
 import Effect (Effect)
 import Effect.Aff (Aff, bracket, try)
 import Effect.Class (liftEffect)
 import Foreign (Foreign)
-import JS.Npm (Promise)
-import JS.Npm.Aff (fromNpm)
 import npm "@tursodatabase/serverless" as Turso
 
 -- | Without a mode, the driver doesn't undo the statements before one that fails.
@@ -21,8 +20,8 @@ send :: { url :: String, authToken :: String } -> Mode -> Array { sql :: String,
 send database mode statements =
   bracket
     (liftEffect (prepare database mode statements))
-    (\{ close } -> void (try (fromNpm close)))
-    (\{ run } -> fromNpm run)
+    (\{ close } -> void (try (toAffE close)))
+    (\{ run } -> toAffE run)
 
 prepare
   :: { url :: String, authToken :: String }

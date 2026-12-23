@@ -196,6 +196,7 @@
         "core": {
           "dependencies": [
             "aff",
+            "aff-promise",
             "arraybuffer",
             "arraybuffer-types",
             "arrays",
@@ -218,8 +219,6 @@
             "newtype",
             "node-process",
             "now",
-            "npm",
-            "nullable",
             "ordered-collections",
             "parallel",
             "prelude",
@@ -240,23 +239,9 @@
         },
         "test": {
           "dependencies": [
-            "aff-promise",
+            "nullable",
             "refs"
           ]
-        }
-      },
-      "npm": {
-        "path": "packages/npm",
-        "core": {
-          "dependencies": [
-            "aff",
-            "aff-promise",
-            "effect",
-            "unsafe-coerce"
-          ]
-        },
-        "test": {
-          "dependencies": []
         }
       },
       "turso": {
@@ -264,6 +249,7 @@
         "core": {
           "dependencies": [
             "aff",
+            "aff-promise",
             "arrays",
             "bifunctors",
             "console",
@@ -277,7 +263,6 @@
             "morevi-core",
             "morevi-shop",
             "node-process",
-            "npm",
             "nullable",
             "ordered-collections",
             "prelude",

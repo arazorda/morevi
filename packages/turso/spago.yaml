@@ -3,6 +3,7 @@ package:
   description: Batches of SQL for Turso
   dependencies:
     - aff
+    - aff-promise
     - arrays
     - bifunctors
     - console
@@ -16,7 +17,6 @@ package:
     - morevi-core
     - morevi-shop
     - node-process
-    - npm
     - nullable
     - ordered-collections
     - prelude

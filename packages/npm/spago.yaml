@@ -1,8 +1,0 @@
-package:
-  name: npm
-  description: What `import npm` needs, and promises of npm packages as `Aff`s
-  dependencies:
-    - aff
-    - aff-promise
-    - effect
-    - unsafe-coerce

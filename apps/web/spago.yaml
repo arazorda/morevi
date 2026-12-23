@@ -3,6 +3,7 @@ package:
   description: TanStack Start web application for Morevi
   dependencies:
     - aff
+    - aff-promise
     - arraybuffer
     - arraybuffer-types
     - arrays
@@ -25,8 +26,6 @@ package:
     - newtype
     - node-process
     - now
-    - npm
-    - nullable
     - ordered-collections
     - parallel
     - prelude
@@ -46,5 +45,5 @@ package:
   test:
     main: Test.Web.ShopHarness
     dependencies:
-      - aff-promise
+      - nullable
       - refs

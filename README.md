@@ -22,5 +22,4 @@ For editors, put `scripts/bin` on the `PATH` first, so that they use our compile
 |---|---|
 | [core](packages/core) | The rules of the shop, without any effects |
 | [turso](packages/turso) | Batches of SQL for Turso |
-| [npm](packages/npm) | What `import npm` needs |
 | [proofs](packages/proofs) | Theorems and checks |
