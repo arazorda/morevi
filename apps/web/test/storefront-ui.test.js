@@ -102,8 +102,17 @@ describe("Phase 6 bilingual storefront & admin UI + bundle budget", () => {
     }
 
     // Budget from PLAN.md: keep total gzipped browser JS well under 200 KB,
-    // keep the storefront entry chunk under 160 KB gzipped, and ensure Admin.Dashboard is lazy-split.
+    // verify framework vendor chunk + auto-split routes + lazy Admin.Dashboard, and zero SSR cache headers in client JS.
     expect(totalGzipBytes).toBeLessThan(200 * 1024);
+
+    const frameworkChunk = jsFiles.find((f) => f.startsWith("framework-"));
+    expect(frameworkChunk, "Expected cached framework vendor chunk").toBeTruthy();
+
+    for (const prefix of ["routes-", "cart-", "profile-", "_slug-", "_token-"]) {
+      const routeChunk = jsFiles.find((f) => f.startsWith(prefix));
+      expect(routeChunk, `Expected split route chunk ${prefix}*.js`).toBeTruthy();
+      expect(fs.statSync(path.join(assetsDir, routeChunk)).size, `Expected ${routeChunk} to hold split route UI, not a stub`).toBeGreaterThan(500);
+    }
 
     const adminLazyChunk = jsFiles.find((f) => f.startsWith("Admin.Dashboard-"));
     expect(adminLazyChunk, "Expected Admin.Dashboard to be split into its own lazy chunk").toBeTruthy();
@@ -112,12 +121,18 @@ describe("Phase 6 bilingual storefront & admin UI + bundle budget", () => {
     expect(entryChunk, "Expected main index entry chunk").toBeTruthy();
     const entryBuf = fs.readFileSync(path.join(assetsDir, entryChunk));
     const entryGzipBytes = zlib.gzipSync(entryBuf).byteLength;
-    expect(entryGzipBytes).toBeLessThan(150 * 1024);
+    expect(entryGzipBytes).toBeLessThan(20 * 1024);
     const entryCode = entryBuf.toString("utf8");
     expect(entryCode, "Admin API client should stay in the lazy Admin.Dashboard chunk").not.toContain("/api/admin/drafts?limit=100");
     expect(entryCode, "Admin API client should stay in the lazy Admin.Dashboard chunk").not.toContain("/api/admin/products?limit=200");
     const adminLazyCode = fs.readFileSync(path.join(assetsDir, adminLazyChunk), "utf8");
     expect(adminLazyCode).toContain("/api/admin/drafts?limit=100");
+
+    for (const file of jsFiles) {
+      const code = fs.readFileSync(path.join(assetsDir, file), "utf8");
+      expect(code, `SSR cache header leaked into ${file}`).not.toContain("vercel-cache-tag");
+      expect(code, `SSR Cache-Control leaked into ${file}`).not.toContain("s-maxage");
+    }
 
     // Regression guard: ensure purs-backend-es did not dead-code-eliminate form preventDefault calls.
     for (const modName of ["Routes.Cart", "Routes.Profile", "Admin.Dashboard"]) {

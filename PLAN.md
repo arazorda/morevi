@@ -273,7 +273,7 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 
 | Where | What | Until then | Needed by |
 |---|---|---|---|
-| `purescript-react-tanstack-start` | Done on `main` (`590cb90`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`/`check`, `PublicServerM` / RPC-scoped `createPublicGetFn`, phase-typed `NextResult`, `purs-backend-es` hoisted server-export pruning, numeric `SearchCodec` coercion, pure HTTP cookies, and `runTestApiRoute` / delegated RPC testing | — | Done |
+| `purescript-react-tanstack-start` | Done on `main` (`8f5e7c0`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`/`check`, `PublicServerM` / RPC-scoped `createPublicGetFn`, phase-typed `NextResult`, `purs-backend-es` hoisted server-export pruning, numeric `SearchCodec` coercion, pure HTTP cookies, `runTestApiRoute` / delegated RPC testing, single-file route auto-splitting, `framework` vendor chunk, client `output-es` tree-shaking, stripped SSR-only hooks, and dropped-event-effect lint | — | Done |
 | | A test of a build for Vercel | Our skeleton + E2E tests show it | Optional |
 | Compiler fork | Done on `lazy-imports` (`5df804d2`): `Uint8Array`/`Buffer`, `Control.Promise.Promise`, adapter-tagged `Data.Either.Either` unions, `Data.Maybe.Maybe` nullish/optional outputs (with `Maybe` + `Nullable` inputs), implicit boundary resolution, `node:*` (`node:crypto`), `purs graph --npm-worker`, qualified `import npm` property-chain reads, and monorepo `@types/node` resolution | Zero handwritten JS FFI and no `packages/npm` wrapper in `morevi` | Done |
 | | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |

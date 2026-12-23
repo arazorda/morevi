@@ -21,7 +21,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "nitro": "3.0.261221-rc",
     "vite": "^8.4.5",
-    "vite-plugin-purescript-start": "github:arazorda/purescript-react-tanstack-start#590cb90462ab8e84e448e868d99ff8ba018bd337&path:/packages/vite-plugin-purescript-start",
+    "vite-plugin-purescript-start": "github:arazorda/purescript-react-tanstack-start#8f5e7c0fed90fc59adeaf755df6cbdf29e42db64&path:/packages/vite-plugin-purescript-start",
     "vitest": "^4.1.0"
   }
 }
