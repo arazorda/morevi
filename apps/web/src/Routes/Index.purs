@@ -2,6 +2,7 @@ module Routes.Index (route) where
 
 import Prelude
 
+import Catalogue.Cache (publicCacheHeadersObject)
 import Catalogue.Types (CatalogueCategory, RecordSummary)
 import Client.Cart (addToCart)
 import Data.Array as Array
@@ -13,6 +14,7 @@ import Data.Tuple.Nested ((/\))
 import Effect (Effect)
 import Effect.Aff (throwError)
 import Effect.Exception (error)
+import Foreign.Object as Object
 import Functions.Catalogue (getCatalogue)
 import Generated.Routes as Routes
 import I18n (copy, formatGelLocalized, getSiteOrigin, locales, localizedCondition)
@@ -248,6 +250,13 @@ route = defineRoute Routes.index defaultRoute
       case serverFnToRouteOutcome res of
         Right outcome -> pure outcome
         Left err -> throwError (error (show err))
+  , headers = Just \{ loaderData } -> case loaderData of
+      Just _ -> publicCacheHeadersObject
+        { cdnMaxAge: 3600
+        , staleWhileRevalidate: 86400
+        , tags: [ "catalogue" ]
+        }
+      Nothing -> Object.empty
   , head = Just \{ localization } -> do
       origin <- getSiteOrigin
       let

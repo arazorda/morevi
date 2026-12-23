@@ -273,7 +273,7 @@ Morevi needs these, but they belong elsewhere. Nothing here blocks phases 1 and 
 
 | Where | What | Until then | Needed by |
 |---|---|---|---|
-| `purescript-react-tanstack-start` | Done on `main` (`b3943e0`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`, `PublicServerM` / dynamic `createPublicGetFn`, `purs-backend-es` hoisted server-export pruning, numeric `SearchCodec` coercion, pure HTTP cookies, and `runTestApiRoute` | — | Done |
+| `purescript-react-tanstack-start` | Done on `main` (`590cb90`): `TanStack.Router.Locale`, `buildCommand` + `PURS_START_SKIP_BUILD`, `purs-start sync`/`check`, `PublicServerM` / RPC-scoped `createPublicGetFn`, phase-typed `NextResult`, `purs-backend-es` hoisted server-export pruning, numeric `SearchCodec` coercion, pure HTTP cookies, and `runTestApiRoute` / delegated RPC testing | — | Done |
 | | A test of a build for Vercel | Our skeleton + E2E tests show it | Optional |
 | Compiler fork | Done on `lazy-imports` (`2cb1e014`): `Uint8Array`/`Buffer`, `Nullable` optional fields (`sharp`), `node:*` (`node:crypto`), `purs graph --npm-worker`, qualified `import npm` property-chain reads, and monorepo `@types/node` resolution | Zero handwritten JS FFI in `morevi` | Done |
 | | Releases with builds for Linux and Mac | CI builds and caches it, new Macs need Stack | Soon, optional |

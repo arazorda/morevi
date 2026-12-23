@@ -207,6 +207,7 @@
             "exceptions",
             "fetch",
             "foldable-traversable",
+            "foreign-object",
             "http-methods",
             "integers",
             "js-uri",
@@ -1044,12 +1045,12 @@
       },
       "tanstack-router": {
         "git": "https://github.com/arazorda/purescript-react-tanstack-start.git",
-        "ref": "b3943e0fe74e40e8e61d3aca4386d82c0d7602ec",
+        "ref": "590cb90462ab8e84e448e868d99ff8ba018bd337",
         "subdir": "packages/purescript-tanstack-router"
       },
       "tanstack-start": {
         "git": "https://github.com/arazorda/purescript-react-tanstack-start.git",
-        "ref": "b3943e0fe74e40e8e61d3aca4386d82c0d7602ec",
+        "ref": "590cb90462ab8e84e448e868d99ff8ba018bd337",
         "subdir": "packages/purescript-tanstack-start"
       }
     }
@@ -2438,7 +2439,7 @@
     "tanstack-router": {
       "type": "git",
       "url": "https://github.com/arazorda/purescript-react-tanstack-start.git",
-      "rev": "b3943e0fe74e40e8e61d3aca4386d82c0d7602ec",
+      "rev": "590cb90462ab8e84e448e868d99ff8ba018bd337",
       "subdir": "packages/purescript-tanstack-router",
       "dependencies": [
         "aff",
@@ -2475,7 +2476,7 @@
     "tanstack-start": {
       "type": "git",
       "url": "https://github.com/arazorda/purescript-react-tanstack-start.git",
-      "rev": "b3943e0fe74e40e8e61d3aca4386d82c0d7602ec",
+      "rev": "590cb90462ab8e84e448e868d99ff8ba018bd337",
       "subdir": "packages/purescript-tanstack-start",
       "dependencies": [
         "aff",

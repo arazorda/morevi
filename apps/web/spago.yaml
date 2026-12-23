@@ -14,6 +14,7 @@ package:
     - exceptions
     - fetch
     - foldable-traversable
+    - foreign-object
     - http-methods
     - integers
     - js-uri

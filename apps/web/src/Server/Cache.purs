@@ -1,22 +1,19 @@
 -- | Server-only CDN caching headers and Vercel cache-tag invalidation helper.
 module Server.Cache
-  ( PublicCacheSpec
+  ( module CacheHeaders
   , InvalidationResult
-  , publicCacheHeaders
-  , notFoundCacheHeaders
   , invalidateCacheTags
   , invalidateCacheTagsAff
   ) where
 
 import Prelude
 
+import Catalogue.Cache (PublicCacheSpec, notFoundCacheHeaders, publicCacheHeaders) as CacheHeaders
 import Control.Parallel (parOneOf)
 import Data.Array (drop, null, take)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String as String
 import Data.Time.Duration (Milliseconds(..))
-import Data.Tuple (Tuple(..))
 import Effect.Aff (Aff, delay, message, try)
 import Effect.Aff.Class (liftAff)
 import Effect.Class (liftEffect)
@@ -35,38 +32,12 @@ chunkTags remaining
   | null remaining = []
   | otherwise = [ take maxTagsPerBatch remaining ] <> chunkTags (drop maxTagsPerBatch remaining)
 
-type PublicCacheSpec =
-  { cdnMaxAge :: Int
-  , staleWhileRevalidate :: Int
-  , tags :: Array String
-  }
-
 type InvalidationResult =
   { ok :: Boolean
   , status :: Int
   , tags :: Array String
   , skipped :: Boolean
   , detail :: String
-  }
-
--- | Pure Vercel CDN + browser revalidation headers for `createPublicGetFn`.
-publicCacheHeaders :: PublicCacheSpec -> Array (Tuple String String)
-publicCacheHeaders spec =
-  [ Tuple "Vercel-CDN-Cache-Control"
-      ( "public, s-maxage=" <> show spec.cdnMaxAge
-          <> ", stale-while-revalidate="
-          <> show spec.staleWhileRevalidate
-      )
-  , Tuple "Cache-Control" "public, max-age=0, must-revalidate"
-  ]
-    <> if null spec.tags then [] else [ Tuple "Vercel-Cache-Tag" (String.joinWith "," spec.tags) ]
-
--- | Short TTL + `catalogue` tag for 404 pages so newly published records are not stuck behind a 404.
-notFoundCacheHeaders :: Array (Tuple String String)
-notFoundCacheHeaders = publicCacheHeaders
-  { cdnMaxAge: 60
-  , staleWhileRevalidate: 300
-  , tags: [ "catalogue" ]
   }
 
 -- | Invalidate Vercel CDN cache entries via `/v1/edge-cache/invalidate-by-tags`,

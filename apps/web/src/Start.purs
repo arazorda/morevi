@@ -9,7 +9,10 @@ module Start
 
 import Prelude
 
+import Catalogue.Cache (notFoundCacheHeaders)
+import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..))
+import Data.Tuple (Tuple(..))
 import Server.Redirects (resolveRedirectResponse)
 import TanStack.Router (SSRMode(..))
 import TanStack.Start
@@ -24,7 +27,9 @@ import TanStack.Start
   , createRequestMiddleware
   , defaultStartOptions
   , defineStart
+  , nextResultHeader
   , nextResultStatus
+  , setNextResultHeader
   , singleRequestMiddleware
   )
 
@@ -45,9 +50,18 @@ redirectMiddleware =
               pure (Continue res)
             else do
               mRedirect <- resolveRedirectResponse (apiRequestUrl request)
-              pure case mRedirect of
-                Just apiRes -> ShortCircuitResponse apiRes
-                Nothing -> Continue res
+              case mRedirect of
+                Just apiRes -> pure (ShortCircuitResponse apiRes)
+                Nothing -> do
+                  -- Keep SSR 404 responses on a short CDN TTL tagged `catalogue` so newly
+                  -- published records or imported redirects invalidate stale 404s at the edge.
+                  when
+                    ( status == 404
+                        && nextResultHeader "set-cookie" res == Nothing
+                        && nextResultHeader "vercel-cdn-cache-control" res == Nothing
+                    )
+                    (traverse_ (\(Tuple name value) -> setNextResultHeader name value res) notFoundCacheHeaders)
+                  pure (Continue res)
     }
 
 start :: { options :: CompiledStartOptions, context :: StartContext () () }

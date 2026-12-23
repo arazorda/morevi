@@ -2,6 +2,7 @@ module Routes.Records.ParamSlug (route) where
 
 import Prelude
 
+import Catalogue.Cache (publicCacheHeadersObject)
 import Catalogue.Types (RecordDetail)
 import Client.Api (extractYouTubeVideoId)
 import Client.Cart (addToCart)
@@ -12,6 +13,7 @@ import Data.Tuple.Nested ((/\))
 import Effect (Effect)
 import Effect.Aff (throwError)
 import Effect.Exception (error)
+import Foreign.Object as Object
 import Functions.Catalogue (getRecord)
 import Generated.Routes as Routes
 import I18n (Locale(..), copy, formatGelLocalized, getSiteOrigin, locales, localizedCondition)
@@ -266,6 +268,13 @@ route = defineRoute Routes.recordsSlug defaultRoute
       case serverFnToRouteOutcome res of
         Right outcome -> pure outcome
         Left err -> throwError (error (show err))
+  , headers = Just \{ loaderData } -> case loaderData of
+      Just rec -> publicCacheHeadersObject
+        { cdnMaxAge: 3600
+        , staleWhileRevalidate: 86400
+        , tags: [ "product:" <> rec.id, "catalogue" ]
+        }
+      Nothing -> Object.empty
   , head = Just \{ loaderData, params, localization } -> do
       origin <- getSiteOrigin
       let
